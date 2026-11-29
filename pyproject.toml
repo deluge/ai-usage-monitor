@@ -16,11 +16,13 @@ testing = [
 	"freezegun>=1.5.5,<1.6",
 	"luma.oled>=3.16,<3.17",
 	"mpy-cross>=1.29,<1.30",  # compiles the ESP32 code (make esp32), same version as the firmware
+	"mypy>=2.4,<2.5",
 	"Pillow>=13,<13.1",
 	"pytest>=9.2,<9.3",
 	"pytest-cov>=7.1.0,<7.2",
 	"requests>=2.34,<2.35",
 	"ruff>=0.17.3",
+	"types-requests>=2.33,<2.35",  # types of the requests library for mypy
 ]
 develop = [
 	"ai-usage-monitor[testing]",
@@ -79,4 +81,24 @@ omit = [
 exclude_lines = [
 	"raise NotImplementedError",
 	"except ImportError:",  # fallbacks for MicroPython
+	"if TYPE_CHECKING:",  # imports and types only for mypy
 ]
+
+[tool.mypy]
+python_version = "3.13"
+files = ["display_usage", "testing", "tools", "conftest.py"]
+# Types of the MicroPython modules and luma.oled, which have none.
+mypy_path = "stubs"
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+strict_equality = true
+extra_checks = true
+
+# The tests are checked, but don't need annotations.
+[[tool.mypy.overrides]]
+module = ["testing.*", "conftest"]
+disallow_untyped_defs = false
+disallow_incomplete_defs = false

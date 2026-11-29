@@ -30,7 +30,9 @@ def fake_hardware(monkeypatch, created):
     def fake_controller(serial, width, height, rotate):
         created["controller"] = (serial, width, height, rotate)
         device = dummy(width=width, height=height, rotate=rotate, mode="1")
-        device.contrast = lambda level: created.setdefault("contrast", level)
+        monkeypatch.setattr(
+            device, "contrast", lambda level: created.setdefault("contrast", level)
+        )
         return device
 
     monkeypatch.setattr(display_module, "spi", fake_spi)

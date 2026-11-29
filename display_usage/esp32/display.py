@@ -6,6 +6,10 @@ from display_usage.esp32 import dejavu_sans_10, dejavu_sans_11
 from display_usage.esp32.font import BitmapFont
 
 
+TYPE_CHECKING = False  # MicroPython has no typing module; mypy treats this as True
+if TYPE_CHECKING:
+    from display_usage.utils import Timezone
+
 # The init sequence of luma.oled, which the Pi uses. MicroPython's ssd1306 driver
 # also sends 0xAD 0x30 (internal IREF, an SSD1306 command), which makes an SSD1309
 # show grey vertical streaks below lit pixels.
@@ -29,7 +33,7 @@ SSD1309_INIT = (
 
 
 class SSD1309_SPI(ssd1306.SSD1306_SPI):
-    def init_display(self):
+    def init_display(self) -> None:
         # Called by the driver's constructor, right after the hardware reset.
         for command in SSD1309_INIT:
             self.write_cmd(command)
@@ -40,17 +44,17 @@ class SSD1309_SPI(ssd1306.SSD1306_SPI):
 class Oled_m154_7p(BaseDisplay):
     def __init__(
         self,
-        timezone=None,
-        contrast=200,
-        flip=False,
-        gpio_clock=6,
-        gpio_data=7,
-        gpio_chip_select=10,
-        gpio_data_command=5,
-        gpio_reset=4,
-        spi_bus=1,
-        bus_speed_hz=8_000_000,
-    ):
+        timezone: "Timezone | None" = None,
+        contrast: int = 200,
+        flip: bool = False,
+        gpio_clock: int = 6,
+        gpio_data: int = 7,
+        gpio_chip_select: int = 10,
+        gpio_data_command: int = 5,
+        gpio_reset: int = 4,
+        spi_bus: int = 1,
+        bus_speed_hz: int = 8_000_000,
+    ) -> None:
         super().__init__(timezone)
         serial = SPI(spi_bus, baudrate=bus_speed_hz, sck=Pin(gpio_clock), mosi=Pin(gpio_data))
         self.device = SSD1309_SPI(
@@ -67,20 +71,23 @@ class Oled_m154_7p(BaseDisplay):
         self.font = BitmapFont(dejavu_sans_11)
         self.font_small = BitmapFont(dejavu_sans_10)
 
-    def clear(self):
+    def clear(self) -> None:
         self.device.fill(0)
 
-    def show(self):
+    def show(self) -> None:
         self.device.show()
 
-    def text(self, x, y, text, font):
-        font.draw(self.device, x, y, text)
+    def text(self, x: float, y: float, text: str, font: BitmapFont) -> None:
+        font.draw(self.device, int(x), int(y), text)
 
-    def textlength(self, text, font):
+    def textlength(self, text: str, font: BitmapFont) -> int:
         return font.textlength(text)
 
-    def rectangle(self, left, top, right, bottom, fill=False):
-        width, height = right - left + 1, bottom - top + 1
+    def rectangle(
+        self, left: float, top: float, right: float, bottom: float, fill: bool = False
+    ) -> None:
+        left, top = int(left), int(top)
+        width, height = int(right) - left + 1, int(bottom) - top + 1
         if fill:
             self.device.fill_rect(left, top, width, height, 1)
         else:

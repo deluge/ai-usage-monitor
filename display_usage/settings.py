@@ -21,14 +21,25 @@ from display_usage.monitor import UsageMonitor
 from display_usage.utils import Timezone
 
 
+TYPE_CHECKING = False  # MicroPython has no typing module; mypy treats this as True
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from typing import Any, TypeVar
+
+    from display_usage.display import BaseDisplay
+    from display_usage.json_types import SectionName, Settings
+    from display_usage.monitor import WifiConnection
+
+    T = TypeVar("T")
+
 SECTIONS = ("wifi", "timezone", "display", "api", "monitor")
 
 
-def load_settings(path):
+def load_settings(path: str) -> "Settings":
     """Read the settings file; a missing file means all defaults."""
     try:
         with open(path) as settings_handle:
-            settings = json.load(settings_handle)
+            settings: Settings = json.load(settings_handle)
     except OSError:
         return {}
     except ValueError as error:
@@ -43,7 +54,9 @@ def load_settings(path):
     return settings
 
 
-def create(cls, settings, section, **arguments):
+def create(
+    cls: "Callable[..., T]", settings: "Settings", section: "SectionName", **arguments: "Any"
+) -> "T":
     """Create cls with the settings of the section, reporting misspelled settings clearly."""
     arguments.update(settings.get(section, {}))
     try:
@@ -52,7 +65,11 @@ def create(cls, settings, section, **arguments):
         raise SettingsError(f"Section {section!r}: {error}")
 
 
-def build_monitor(settings, display_class, wifi_class=None):
+def build_monitor(
+    settings: "Settings",
+    display_class: "Callable[..., BaseDisplay]",
+    wifi_class: "Callable[..., WifiConnection] | None" = None,
+) -> UsageMonitor:
     """Create the UsageMonitor with its Wi-Fi, API and display from the settings."""
     wifi = None
     if wifi_class is not None:

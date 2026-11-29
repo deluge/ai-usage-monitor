@@ -28,7 +28,9 @@ PADDING = 4  # room for glyphs that reach left of or above the drawing position
 X_OFFSET_BIAS = 128  # GLYPHS stores x offset + 128, as the offset can be negative
 
 
-def glyph_line(char, advance, x_offset, y_offset, width, height, start):
+def glyph_line(
+    char: str, advance: int, x_offset: int, y_offset: int, width: int, height: int, start: int
+) -> str:
     """One GLYPHS record as a source line: 7 bytes, the start in DATA as 2 bytes big-endian.
 
     A bytes object takes far less RAM on the ESP32 than a tuple per character.
@@ -39,10 +41,12 @@ def glyph_line(char, advance, x_offset, y_offset, width, height, start):
     return '    b"' + "".join(f"\\x{byte:02x}" for byte in record) + f'"  # {char!r}'
 
 
-def render_glyph(font, char):
+def render_glyph(
+    font: ImageFont.FreeTypeFont, char: str
+) -> tuple[int, int, int, int, int, bytes]:
     """Return (advance, x offset, y offset, width, height, MONO_HLSB bytes) of one character."""
     advance = round(font.getlength(char))
-    size = (advance + 2 * PADDING + 8, font.size * 2 + 2 * PADDING)
+    size = (advance + 2 * PADDING + 8, int(font.size) * 2 + 2 * PADDING)
     image = Image.new("1", size)
     ImageDraw.Draw(image).text((PADDING, PADDING), char, font=font, fill=1)
     box = image.getbbox()
@@ -62,13 +66,14 @@ def render_glyph(font, char):
     return advance, box[0] - PADDING, box[1] - PADDING, width, height, bytes(data)
 
 
-def render_pixels(font, text, x=0):
-    image = Image.new("1", (font.size * 4, font.size * 2 + 2 * PADDING))
+def render_pixels(font: ImageFont.FreeTypeFont, text: str, x: int = 0) -> set[int]:
+    font_size = int(font.size)
+    image = Image.new("1", (font_size * 4, font_size * 2 + 2 * PADDING))
     ImageDraw.Draw(image).text((x + PADDING, PADDING), text, font=font, fill=1)
     return {i for i, pixel in enumerate(image.get_flattened_data()) if pixel}
 
 
-def find_kerning(font, chars):
+def find_kerning(font: ImageFont.FreeTypeFont, chars: list[str]) -> dict[str, int]:
     """Return {pair: shift} for character pairs that PIL draws closer or wider apart.
 
     PIL adjusts some pairs when it draws a whole string (kerning and hinting), but
@@ -76,7 +81,7 @@ def find_kerning(font, chars):
     with the two characters drawn separately at a few shifts.
     """
     singles = {char: render_pixels(font, char) for char in chars}
-    kerning = {}
+    kerning: dict[str, int] = {}
     for first in chars:
         advance = round(font.getlength(first))
         for second in chars:
@@ -89,10 +94,11 @@ def find_kerning(font, chars):
     return kerning
 
 
-def write_module(font_path, size):
+def write_module(font_path: str, size: int) -> None:
     font = ImageFont.truetype(font_path, size)
     chars = [chr(code) for code in range(FIRST, LAST + 1)]
-    glyph_lines, data = [], b""
+    glyph_lines: list[str] = []
+    data = b""
     for char in chars:
         advance, x_offset, y_offset, width, height, glyph_data = render_glyph(font, char)
         glyph_lines.append(

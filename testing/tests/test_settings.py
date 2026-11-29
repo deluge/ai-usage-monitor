@@ -1,22 +1,32 @@
 import json
+from typing import TYPE_CHECKING
 
 import pytest
 
 from display_usage.api import ClaudeApi
+from display_usage.display import BaseDisplay
 from display_usage.errors import SettingsError
 from display_usage.monitor import UsageMonitor
 from display_usage.settings import build_monitor, load_settings
 from display_usage.utils import Timezone
 
 
-class RecordingDisplay:
+if TYPE_CHECKING:
+    from display_usage.json_types import Settings
+
+
+class RecordingDisplay(BaseDisplay):
     def __init__(self, timezone=None, contrast=200, flip=False):
-        self.timezone, self.contrast, self.flip = timezone, contrast, flip
+        super().__init__(timezone)
+        self.contrast, self.flip = contrast, flip
 
 
 class RecordingWifi:
     def __init__(self, ssid, password, tx_power=None):
         self.ssid, self.password, self.tx_power = ssid, password, tx_power
+
+    def connect(self):
+        return True
 
 
 @pytest.fixture
@@ -65,7 +75,7 @@ def test_build_monitor_with_defaults():
 
 
 def test_build_monitor_passes_every_section():
-    settings = {
+    settings: Settings = {
         "wifi": {"ssid": "Home", "password": "secret", "tx_power": 8.5},
         "timezone": {"utc_offset": 1, "dst": "eu"},
         "display": {"contrast": 50, "flip": True},
@@ -75,12 +85,15 @@ def test_build_monitor_passes_every_section():
 
     monitor = build_monitor(settings, RecordingDisplay, RecordingWifi)
 
-    wifi, display = monitor.wifi, monitor.oled
+    wifi, display, api = monitor.wifi, monitor.oled, monitor.api
+    assert isinstance(wifi, RecordingWifi)
+    assert isinstance(display, RecordingDisplay)
+    assert isinstance(api, ClaudeApi)
     assert (wifi.ssid, wifi.password, wifi.tx_power) == ("Home", "secret", 8.5)
     assert isinstance(display.timezone, Timezone)
     assert (display.timezone.utc_offset, display.timezone.dst) == (3600, "eu")
     assert (display.contrast, display.flip) == (50, True)
-    assert (monitor.api.credentials_file, monitor.api.timeout) == ("/tmp/login.json", 5)
+    assert (api.credentials_file, api.timeout) == ("/tmp/login.json", 5)
     assert (monitor.api_request_interval, monitor.display_refresh_interval) == (300, 10)
 
 

@@ -60,6 +60,7 @@ Claude Code shows your limits with `/usage`. Behind that is an **undocumented** 
 | `Makefile` | Development commands and the ESP32 install and update commands (`make help`) |
 | `credentials.example.json` | Shape of the credentials file |
 | `testing/` | Tests and the fakes they run with (see [Development](#development)) |
+| `stubs/` | Type information for mypy of the MicroPython modules and luma.oled (see [Type hints](#type-hints)) |
 | `pyproject.toml` / `uv.lock` | Development tools and settings (managed with [uv](https://docs.astral.sh/uv/)); the boards don't use them |
 | `3Dprint/pizero_oled154_case.scad` | OpenSCAD source of the Pi case (adjustable) |
 | `3Dprint/pizero_oled154_case.stl` | Ready-to-print Pi case (body and bottom plate) |
@@ -164,8 +165,8 @@ These apply to both boards. See the board guides for wiring, network and startup
 The boards don't need any of this; it's only for working on the code on your computer. Install [uv](https://docs.astral.sh/uv/), then:
 
 ```bash
-make devinstall   # installs pytest, ruff, ipdb and the ESP32 tools (esptool, mpremote, mpy-cross) into .venv (versions from uv.lock)
-make check        # check formatting and lint rules (same as the GitHub workflow)
+make devinstall   # installs pytest, ruff, mypy, ipdb and the ESP32 tools (esptool, mpremote, mpy-cross) into .venv (versions from uv.lock)
+make check        # check formatting, lint rules and types (same as the GitHub workflow)
 make correct      # fix formatting and lint issues
 make tests        # run the tests (ARGS="-k monitor" to pass options to pytest)
 make coverage     # run the tests with a coverage report (same as the GitHub workflow)
@@ -182,6 +183,25 @@ Both boards run the same code. Everything in `display_usage/` runs on the Pi (Py
 - `UsageMonitor` runs one loop that fetches and redraws; on the ESP32 it also keeps the `Wifi` connected.
 - Your `main.py` calls `main()` in the board's `app.py`, which reads `settings.json` and hands it to `build_monitor()` (`display_usage/settings.py`), which passes each section as keyword arguments to its class. So a new constructor argument is a new setting without further code.
 - `BaseDisplay` draws the whole screen with five primitives (`clear`, `show`, `text`, `textlength`, `rectangle`). Each board's `Oled_m154_7p` implements them for its display driver. To support another display or board, write such a subclass.
+
+### Type hints
+
+The code has type hints, checked by [mypy](https://mypy-lang.org/) (`make check`). MicroPython understands the hints and ignores them, so they cost the ESP32 nothing, but it has no `typing` module. Types that only mypy needs (`Any`, `Callable`, protocols) are imported in an `if TYPE_CHECKING:` block and written in quotes:
+
+```python
+TYPE_CHECKING = False  # MicroPython has no typing module; mypy treats this as True
+if TYPE_CHECKING:
+    from typing import Any
+
+
+def create(cls: "Callable[..., T]", settings: dict, section: str, **arguments: "Any") -> "T":
+```
+
+The JSON data (usage response, credentials, `settings.json`) are plain dicts at runtime; their keys and value types are described as `TypedDict`s in `display_usage/json_types.pyi`. A `.pyi` file is only read by mypy, so it isn't copied to the ESP32.
+
+The MicroPython modules (`machine`, `network`, `framebuf`, `ssd1306`, ...) and luma.oled come without type information, so `stubs/` describes the parts this project uses. If you use more of them, add it there.
+
+The tests are type-checked too, but don't need hints.
 
 The ESP32 has little memory: once the code is loaded and Wi-Fi is up, only about 100 KB are left, and each TLS connection needs most of it. MicroPython takes more memory for its own heap when that runs full and never gives it back, so the code on the board must stay small. That's why the ESP32 gets precompiled `.mpy` files (`make esp32`) and the fonts store their tables as `bytes` instead of tuples.
 

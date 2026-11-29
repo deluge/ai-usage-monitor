@@ -19,7 +19,7 @@ def app_module(micropython_modules):
 
 @pytest.fixture
 def built(monkeypatch, app_module):
-    built = {}
+    built: dict = {}
 
     def fake_build_monitor(settings, display_class, wifi_class=None):
         built.update(settings=settings, display_class=display_class, wifi_class=wifi_class)

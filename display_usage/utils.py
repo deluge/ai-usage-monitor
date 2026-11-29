@@ -4,8 +4,13 @@ import time
 
 try:
     from calendar import timegm
-except ImportError:
-    timegm = time.mktime
+except ImportError:  # MicroPython: its mktime() is UTC and returns an int
+    timegm = time.mktime  # type: ignore[assignment]
+
+
+TYPE_CHECKING = False  # MicroPython has no typing module; mypy treats this as True
+if TYPE_CHECKING:
+    from display_usage.json_types import Window
 
 
 MICROPYTHON = sys.implementation.name == "micropython"
@@ -14,16 +19,16 @@ WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 EPOCH_OFFSET = 0 if time.gmtime(0)[0] == 1970 else 946_684_800
 
 
-def log(message):
+def log(message: str) -> None:
     print(message, file=sys.stderr)
 
 
-def unix_time():
+def unix_time() -> int:
     """Seconds since 1970 in UTC, as used by the expiresAt value of the credentials."""
     return int(time.time()) + EPOCH_OFFSET
 
 
-def parse_reset(iso_timestamp):
+def parse_reset(iso_timestamp: str | None) -> int | None:
     """Turn "2025-10-29T09:00:00.123456+00:00" into seconds (UTC, same epoch as time.time())."""
     if not iso_timestamp:
         return None
@@ -42,7 +47,7 @@ def parse_reset(iso_timestamp):
     return seconds
 
 
-def sunday_of_month(year, month, week):
+def sunday_of_month(year: int, month: int, week: int) -> int:
     """Day of the month of the given Sunday: week 1 is the first, -1 the last."""
     if week > 0:
         first_weekday = time.gmtime(timegm((year, month, 1, 0, 0, 0, 0, 0)))[6]
@@ -60,23 +65,25 @@ class Timezone:
     and the summer time rule there.
     """
 
-    def __init__(self, utc_offset=None, dst=None):
+    def __init__(self, utc_offset: float | None = None, dst: str | None = None) -> None:
         if dst not in (None, "eu", "us"):
             raise ValueError("dst must be None, 'eu' or 'us'")
         self.utc_offset = None if utc_offset is None else int(utc_offset * 3600)
         self.dst = dst
 
-    def localtime(self, seconds):
+    def localtime(self, seconds: float) -> time.struct_time:
         if self.utc_offset is None:
             return time.localtime(seconds)
         return time.gmtime(seconds + self.offset(seconds))
 
-    def offset(self, seconds):
-        if self.dst and self.is_summer_time(seconds):
-            return self.utc_offset + 3600
-        return self.utc_offset
+    def offset(self, seconds: float) -> int:
+        """Seconds to add to UTC; only used with a utc_offset."""
+        utc_offset = self.utc_offset or 0
+        if self.dst and self.is_summer_time(seconds, utc_offset):
+            return utc_offset + 3600
+        return utc_offset
 
-    def is_summer_time(self, seconds):
+    def is_summer_time(self, seconds: float, utc_offset: int) -> bool:
         year = time.gmtime(seconds)[0]
         if self.dst == "eu":
             # Last Sunday in March to last Sunday in October, 01:00 UTC.
@@ -86,11 +93,11 @@ class Timezone:
             # Second Sunday in March, 02:00 local, to first Sunday in November, 02:00 local.
             start = timegm((year, 3, sunday_of_month(year, 3, 2), 2, 0, 0, 0, 0))
             end = timegm((year, 11, sunday_of_month(year, 11, 1), 1, 0, 0, 0, 0))
-            start, end = start - self.utc_offset, end - self.utc_offset
+            start, end = start - utc_offset, end - utc_offset
         return start <= seconds < end
 
 
-def read_window(window):
+def read_window(window: "Window | None") -> tuple[float | None, int | None]:
     """Return (utilization, reset time) of a usage window ("five_hour", "seven_day").
 
     Once its reset time has passed, the window is empty until the next fetch
@@ -103,7 +110,7 @@ def read_window(window):
     return window.get("utilization"), reset_at
 
 
-def format_reset_current(reset_at, timezone):
+def format_reset_current(reset_at: int | None, timezone: Timezone) -> str:
     if reset_at is None:
         return "Reset: --"
     local = timezone.localtime(reset_at)
@@ -111,7 +118,7 @@ def format_reset_current(reset_at, timezone):
     return f"Reset {local[3]:02d}:{local[4]:02d} ({minutes // 60}h{minutes % 60:02d})"
 
 
-def format_reset_weekly(reset_at, timezone):
+def format_reset_weekly(reset_at: int | None, timezone: Timezone) -> str:
     if reset_at is None:
         return "Reset: --"
     local = timezone.localtime(reset_at)
@@ -119,7 +126,7 @@ def format_reset_weekly(reset_at, timezone):
     return f"Reset {weekday} {day:02d}.{month:02d}. {local[3]:02d}:{local[4]:02d}"
 
 
-def format_updated_at(updated_at, timezone):
+def format_updated_at(updated_at: float, timezone: Timezone) -> str:
     """Shown instead of the weekly reset while no new data arrives (see the log for why)."""
     local = timezone.localtime(int(updated_at))
     return f"Data from {WEEKDAYS[local[6]]} {local[3]:02d}:{local[4]:02d}"

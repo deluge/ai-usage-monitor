@@ -14,7 +14,7 @@ PROJECT_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__
 SETTINGS_FILE = "settings.json"
 
 
-def main(settings_file=SETTINGS_FILE):
+def main(settings_file: str = SETTINGS_FILE) -> None:
     # Relative paths (settings.json, credentials.json) are relative to the project folder,
     # wherever main.py is started from.
     os.chdir(PROJECT_DIR)

@@ -54,6 +54,7 @@ class FrameBuffer:
 
 
 MONO_HLSB = "MONO_HLSB"
+MONO_VLSB = "MONO_VLSB"
 
 
 class SSD1306_SPI(FrameBuffer):
@@ -153,18 +154,22 @@ class Clock:
 def install(monkeypatch):
     """Put the fake modules into sys.modules and return the clock and network module."""
     clock = Clock()
-    network = types.ModuleType("network")
-    network.WLAN = WLAN
-    network.STA_IF = STA_IF
-    network.STAT_IDLE = STAT_IDLE
-    network.STAT_CONNECTING = STAT_CONNECTING
-    network.STAT_WRONG_PASSWORD = STAT_WRONG_PASSWORD
-    network.STAT_NO_AP_FOUND = STAT_NO_AP_FOUND
-    network.hostnames = []
-    network.hostname = network.hostnames.append
+    hostnames: list[str] = []
+    network = types.SimpleNamespace(
+        WLAN=WLAN,
+        STA_IF=STA_IF,
+        STAT_IDLE=STAT_IDLE,
+        STAT_CONNECTING=STAT_CONNECTING,
+        STAT_WRONG_PASSWORD=STAT_WRONG_PASSWORD,
+        STAT_NO_AP_FOUND=STAT_NO_AP_FOUND,
+        hostnames=hostnames,
+        hostname=hostnames.append,
+    )
 
     modules = {
-        "framebuf": types.SimpleNamespace(FrameBuffer=FrameBuffer, MONO_HLSB=MONO_HLSB),
+        "framebuf": types.SimpleNamespace(
+            FrameBuffer=FrameBuffer, MONO_HLSB=MONO_HLSB, MONO_VLSB=MONO_VLSB
+        ),
         "machine": types.SimpleNamespace(Pin=Pin, SPI=SPI),
         "ssd1306": types.SimpleNamespace(SSD1306_SPI=SSD1306_SPI),
         "network": network,

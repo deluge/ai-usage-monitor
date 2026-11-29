@@ -15,7 +15,7 @@ class FakeMonitor:
 def test_main_reads_settings_and_runs(monkeypatch, tmp_path):
     settings_file = tmp_path / "settings.json"
     settings_file.write_text(json.dumps({"display": {"rotate": 2}}))
-    built = {}
+    built: dict = {}
 
     def fake_build_monitor(settings, display_class, wifi_class=None):
         built.update(settings=settings, display_class=display_class, wifi_class=wifi_class)

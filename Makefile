@@ -9,7 +9,7 @@ help:
 	@echo "Development:"
 	@echo "  devinstall         - Install all packages required for development into .venv"
 	@echo "  correct            - Format python code with ruff"
-	@echo "  check              - Check python code style without changing files"
+	@echo "  check              - Check code style and types (mypy) without changing files"
 	@echo "  tests              - Run tests (ARGS=\"-k monitor\" passes options to pytest)"
 	@echo "  coverage           - Run tests with coverage enabled"
 	@echo "  coverage-html      - Run tests with coverage html export enabled"
@@ -32,6 +32,7 @@ correct:
 check:
 	uv run ruff format --check --diff .
 	uv run ruff check .
+	uv run mypy
 
 
 tests:

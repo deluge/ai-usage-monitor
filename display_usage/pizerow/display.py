@@ -5,13 +5,19 @@ from luma.oled.device import ssd1306, ssd1309
 from PIL import Image, ImageDraw, ImageFont
 
 from display_usage.display import BaseDisplay
+from display_usage.utils import Timezone
 
 
 CONTROLLERS = {"ssd1306": ssd1306, "ssd1309": ssd1309}
 FONT_DIRECTORY = "/usr/share/fonts/truetype/dejavu/"
 
 
-def load_font(size, names=("DejaVuSans.ttf", "DejaVuSans-Bold.ttf")):
+Font = ImageFont.FreeTypeFont | ImageFont.ImageFont
+
+
+def load_font(
+    size: int, names: tuple[str, ...] = ("DejaVuSans.ttf", "DejaVuSans-Bold.ttf")
+) -> Font:
     for name in names:
         path = FONT_DIRECTORY + name
         if os.path.exists(path):
@@ -22,16 +28,16 @@ def load_font(size, names=("DejaVuSans.ttf", "DejaVuSans-Bold.ttf")):
 class Oled_m154_7p(BaseDisplay):
     def __init__(
         self,
-        timezone=None,
-        controller="ssd1309",
-        contrast=200,
-        rotate=0,
-        gpio_data_command=24,
-        gpio_reset=25,
-        spi_port=0,
-        spi_device=0,
-        bus_speed_hz=8_000_000,
-    ):
+        timezone: Timezone | None = None,
+        controller: str = "ssd1309",
+        contrast: int = 200,
+        rotate: int = 0,
+        gpio_data_command: int = 24,
+        gpio_reset: int = 25,
+        spi_port: int = 0,
+        spi_device: int = 0,
+        bus_speed_hz: int = 8_000_000,
+    ) -> None:
         super().__init__(timezone)
         serial = spi(
             port=spi_port,
@@ -48,20 +54,22 @@ class Oled_m154_7p(BaseDisplay):
         self.font_small = load_font(self.SMALL_FONT_SIZE)
         self.clear()
 
-    def clear(self):
+    def clear(self) -> None:
         self.image = Image.new(self.device.mode, self.device.size)
         self.draw = ImageDraw.Draw(self.image)
 
-    def show(self):
+    def show(self) -> None:
         self.device.display(self.image)
 
-    def text(self, x, y, text, font):
+    def text(self, x: float, y: float, text: str, font: Font) -> None:
         self.draw.text((x, y), text, font=font, fill="white")
 
-    def textlength(self, text, font):
+    def textlength(self, text: str, font: Font) -> float:
         return self.draw.textlength(text, font=font)
 
-    def rectangle(self, left, top, right, bottom, fill=False):
+    def rectangle(
+        self, left: float, top: float, right: float, bottom: float, fill: bool = False
+    ) -> None:
         self.draw.rectangle(
             (left, top, right, bottom), outline="white", fill="white" if fill else None
         )

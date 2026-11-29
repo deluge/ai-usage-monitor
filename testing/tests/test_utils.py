@@ -1,4 +1,5 @@
 import calendar
+from typing import TYPE_CHECKING
 
 import pytest
 from freezegun import freeze_time
@@ -16,6 +17,10 @@ from display_usage.utils import (
     sunday_of_month,
     unix_time,
 )
+
+
+if TYPE_CHECKING:
+    from display_usage.json_types import Window
 
 
 def utc(year, month, day, hour, minute, second):
@@ -174,7 +179,7 @@ class TestReadWindow:
         assert read_window({}) == (None, None)
 
     def test_active(self):
-        window = {"utilization": 42.0, "resets_at": "2026-11-24T14:30:00+00:00"}
+        window: Window = {"utilization": 42.0, "resets_at": "2026-11-24T14:30:00+00:00"}
 
         assert read_window(window) == (42.0, utc(2026, 11, 24, 14, 30, 0))
 

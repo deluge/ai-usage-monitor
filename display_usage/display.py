@@ -7,6 +7,13 @@ from display_usage.utils import (
 )
 
 
+TYPE_CHECKING = False  # MicroPython has no typing module; mypy treats this as True
+if TYPE_CHECKING:
+    from typing import Any
+
+    from display_usage.json_types import Usage
+
+
 class BaseDisplay:
     """Screen layout for a 128×64 display, drawn with a few primitives.
 
@@ -24,36 +31,42 @@ class BaseDisplay:
     BAR_LEFT = 52  # leaves room for the "Current" / "Weekly" label
     BAR_HEIGHT = 7
 
-    def __init__(self, timezone=None):
+    # Fonts of the subclass, handed back to text() and textlength().
+    font: "Any"
+    font_small: "Any"
+
+    def __init__(self, timezone: Timezone | None = None) -> None:
         self.timezone = timezone or Timezone()
 
-    def clear(self):
+    def clear(self) -> None:
         raise NotImplementedError
 
-    def show(self):
+    def show(self) -> None:
         raise NotImplementedError
 
-    def text(self, x, y, text, font):
+    def text(self, x: float, y: float, text: str, font: "Any") -> None:
         raise NotImplementedError
 
-    def textlength(self, text, font):
+    def textlength(self, text: str, font: "Any") -> float:
         raise NotImplementedError
 
-    def rectangle(self, left, top, right, bottom, fill=False):
+    def rectangle(
+        self, left: float, top: float, right: float, bottom: float, fill: bool = False
+    ) -> None:
         raise NotImplementedError
 
-    def show_message(self, *lines):
+    def show_message(self, *lines: str) -> None:
         self.clear()
         for i, line in enumerate(lines):
             self.text(0, i * self.LINE_HEIGHT, line, self.font)
         self.show()
 
-    def show_loading(self, dots=3):
+    def show_loading(self, dots: int = 3) -> None:
         self.clear()
         self.text(0, 26, "Loading" + "." * dots, self.font)
         self.show()
 
-    def show_usage(self, usage, updated_at=None):
+    def show_usage(self, usage: "Usage", updated_at: float | None = None) -> None:
         """Draw the usage; pass updated_at (seconds) to show that the data is old."""
         current_percent, current_reset_at = read_window(usage.get("five_hour"))
         weekly_percent, weekly_reset_at = read_window(usage.get("seven_day"))
@@ -68,7 +81,7 @@ class BaseDisplay:
         self._draw_block(34, "Weekly", weekly_percent, weekly_reset)
         self.show()
 
-    def _draw_block(self, top, label, percent, reset_text):
+    def _draw_block(self, top: int, label: str, percent: float | None, reset_text: str) -> None:
         """Draw "label [bar] xx%" with the reset time in the line below."""
         percent = max(0.0, min(100.0, percent or 0.0))
         percent_text = f"{percent:.0f}%"
@@ -79,7 +92,7 @@ class BaseDisplay:
         self.text(percent_left, top, percent_text, self.font)
         self.text(0, top + self.LINE_HEIGHT, reset_text, self.font_small)
 
-    def _draw_bar(self, top, right, percent):
+    def _draw_bar(self, top: int, right: float, percent: float) -> None:
         left, bottom = self.BAR_LEFT, top + self.BAR_HEIGHT
         self.rectangle(left, top, right, bottom)
         fill_width = int((right - left - 2) * percent / 100)

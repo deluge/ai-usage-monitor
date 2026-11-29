@@ -26,6 +26,9 @@ jobs:
       - name: Check lint rules
         run: uv run ruff check --output-format=github .
 
+      - name: Check types
+        run: uv run mypy
+
   tests:
     runs-on: ubuntu-26.04
     permissions:

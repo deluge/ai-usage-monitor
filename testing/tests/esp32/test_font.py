@@ -12,9 +12,9 @@ def font(micropython_modules):
 
 @pytest.fixture
 def framebuffer(micropython_modules):
-    from framebuf import FrameBuffer
+    from framebuf import MONO_VLSB, FrameBuffer
 
-    return FrameBuffer(bytearray(), 128, 64)
+    return FrameBuffer(bytearray(128 * 64 // 8), 128, 64, MONO_VLSB)
 
 
 def kerning_pairs(module):

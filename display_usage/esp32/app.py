@@ -13,7 +13,7 @@ from display_usage.utils import log
 SETTINGS_FILE = "settings.json"
 
 
-def main(settings_file=SETTINGS_FILE):
+def main(settings_file: str = SETTINGS_FILE) -> None:
     settings = load_settings(settings_file)
     if not settings:
         log(f"{settings_file} is missing: copy it to the board (make esp32-settings)")

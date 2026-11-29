@@ -1,3 +1,5 @@
+from typing import TYPE_CHECKING
+
 import pytest
 from freezegun import freeze_time
 
@@ -7,7 +9,11 @@ from display_usage.utils import Timezone
 from testing.fakes.display import PrimitivesDisplay
 
 
-USAGE = {
+if TYPE_CHECKING:
+    from display_usage.json_types import Usage
+
+
+USAGE: "Usage" = {
     "five_hour": {"utilization": 42.0, "resets_at": "2026-11-24T14:30:00+00:00"},
     "seven_day": {"utilization": 87.5, "resets_at": "2026-11-27T09:00:00+00:00"},
 }
