@@ -15,17 +15,23 @@ import os
 
 import requests
 
-from display_usage.errors import CredentialsMissing, HttpError
-from display_usage.utils import log, unix_time
+from display_usage.errors import CredentialsMissing, HttpError, SettingsError
+from display_usage.utils import expand_user, log, unix_time
 
 
 TYPE_CHECKING = False  # MicroPython has no typing module; mypy treats this as True
 if TYPE_CHECKING:
     from typing import Any
 
-    from display_usage.json_types import Credentials, TokenResponse, Usage
+    from json_types import Credentials, TokenResponse, Usage
 
-CREDENTIALS_FILE = "credentials.json"
+    from display_usage import settings
+else:
+    try:
+        import settings  # your settings.py next to main.py
+    except ImportError:
+        raise SettingsError("settings.py is missing next to main.py (see the board guide)")
+
 USAGE_URL = "https://api.anthropic.com/api/oauth/usage"
 TOKEN_URLS = [
     "https://platform.claude.com/v1/oauth/token",
@@ -36,16 +42,12 @@ USER_AGENT = "claude-code/2.0.0"
 TOKEN_REFRESH_BUFFER = 300  # refresh the token 5 minutes before it expires
 
 
-def expand_user(path: str) -> str:
-    try:
-        from os.path import expanduser
-    except ImportError:
-        return path
-    return expanduser(path)
-
-
 class ClaudeApi:
-    def __init__(self, credentials_file: str = CREDENTIALS_FILE, timeout: float = 20) -> None:
+    def __init__(
+        self,
+        credentials_file: str = settings.API_CREDENTIALS_FILE,
+        timeout: float = settings.API_TIMEOUT,
+    ) -> None:
         self.credentials_file = credentials_file
         self.credentials_path = expand_user(credentials_file)
         self.timeout = timeout
@@ -69,7 +71,8 @@ class ClaudeApi:
         return self.request_json(USAGE_URL, headers=headers)
 
     def get_token(self, force_refresh: bool = False) -> str:
-        """Return a usable access token, refreshing it if needed.
+        """
+        Return a usable access token, refreshing it if needed.
 
         Raises the HttpError of a failed refresh unless the old token is still
         valid, so that a broken login is not hammered with doomed requests.
@@ -98,7 +101,8 @@ class ClaudeApi:
         log("Token refreshed.")
 
     def request_new_token(self, refresh_token: str) -> "TokenResponse":
-        """Try each token URL in turn and raise the last error if all of them fail.
+        """
+        Try each token URL in turn and raise the last error if all of them fail.
 
         The endpoints do not behave the same: one may reject a refresh token
         (e.g. with HTTP 400) that the other one accepts, so always try the next
@@ -118,7 +122,7 @@ class ClaudeApi:
                 last_error = error
                 if error.code == 429:
                     break
-        assert last_error is not None  # TOKEN_URLS is not empty
+        assert last_error is not None
         raise last_error
 
     def request_json(
@@ -127,9 +131,10 @@ class ClaudeApi:
         headers: dict[str, str] | None = None,
         body: dict[str, str] | None = None,
     ) -> "Any":
-        """GET the url, or POST the body if one is given, and return the JSON response.
+        """
+        GET the url, or POST the body if one is given, and return the JSON response.
 
-        The caller declares what the JSON response contains (see json_types.pyi).
+        The caller declares what the JSON response contains (see stubs/json_types.pyi).
         """
         all_headers = {"Content-Type": "application/json", "User-Agent": USER_AGENT}
         all_headers.update(headers or {})

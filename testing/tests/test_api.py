@@ -5,7 +5,6 @@ import stat
 import pytest
 from freezegun import freeze_time
 
-from conftest import NOW
 from display_usage import api as api_module
 from display_usage.api import (
     CLIENT_ID,
@@ -13,13 +12,12 @@ from display_usage.api import (
     USAGE_URL,
     USER_AGENT,
     ClaudeApi,
-    expand_user,
 )
 from display_usage.errors import CredentialsMissing, HttpError
 from testing.fakes.api import FakeResponse
+from testing.fakes.data import NOW, USAGE
 
 
-USAGE = {"five_hour": {"utilization": 12.0}, "seven_day": {"utilization": 34.0}}
 TOKEN = {"access_token": "new-access", "refresh_token": "new-refresh", "expires_in": 7200}
 
 
@@ -29,38 +27,25 @@ def expire_token(credentials_file, expires_at=NOW):
     credentials_file.write_text(json.dumps(data))
 
 
-def test_default_credentials_file():
-    api = ClaudeApi()
+class TestCredentials:
+    def test_default_file_is_in_the_current_folder(self):
+        api = ClaudeApi()
 
-    assert api.credentials_file == "credentials.json"
-    assert api.credentials_path == "credentials.json"
+        assert api.credentials_file == "credentials.json"
+        assert api.credentials_path == "credentials.json"
 
+    def test_missing_file_raises_without_request(self, tmp_path, server):
+        api = ClaudeApi(credentials_file=str(tmp_path / "missing.json"))
 
-def test_expand_user_without_os_path(monkeypatch):
-    real_import = __import__
+        with pytest.raises(CredentialsMissing) as error:
+            api.fetch_usage()
 
-    def no_os_path(name, *args, **kwargs):
-        if name == "os.path":
-            raise ImportError
-        return real_import(name, *args, **kwargs)
-
-    monkeypatch.setattr("builtins.__import__", no_os_path)
-
-    assert expand_user("~/creds.json") == "~/creds.json"
-
-
-def test_missing_credentials_file(tmp_path, server):
-    api = ClaudeApi(credentials_file=str(tmp_path / "missing.json"))
-
-    with pytest.raises(CredentialsMissing) as error:
-        api.fetch_usage()
-
-    assert str(error.value) == str(tmp_path / "missing.json")
-    assert server.requests == []
+        assert str(error.value) == str(tmp_path / "missing.json")
+        assert server.requests == []
 
 
 class TestRequestJson:
-    def test_get(self, api, server):
+    def test_get_sends_headers_and_closes(self, api, server):
         server.add(USAGE_URL, USAGE)
 
         assert api.request_json(USAGE_URL, headers={"X-Test": "1"}) == USAGE
@@ -76,7 +61,7 @@ class TestRequestJson:
         }
         assert server.sent[0].closed
 
-    def test_post(self, api, server):
+    def test_post_sends_json_body(self, api, server):
         server.add(TOKEN_URLS[0], TOKEN)
 
         api.request_json(TOKEN_URLS[0], body={"a": 1})
@@ -84,7 +69,7 @@ class TestRequestJson:
         assert server.requests[0].method == "POST"
         assert server.requests[0].json() == {"a": 1}
 
-    def test_error(self, api, server):
+    def test_error_status_raises_http_error(self, api, server):
         response = FakeResponse(429, text="x" * 600, headers={"Retry-After": "30"})
         server.add(USAGE_URL, response)
 
@@ -100,7 +85,7 @@ class TestRequestJson:
 
 @freeze_time("2026-11-24 12:00:00")
 class TestFetchUsage:
-    def test_valid_token(self, api, server):
+    def test_valid_token_is_sent(self, api, server):
         server.add(USAGE_URL, USAGE)
 
         assert api.fetch_usage() == USAGE
@@ -144,7 +129,7 @@ class TestFetchUsage:
             "expiresAt": (NOW + 3600) * 1000,
         }
 
-    def test_credentials_file_permissions(self, api, server, credentials_file):
+    def test_refreshed_credentials_are_private(self, api, server, credentials_file):
         expire_token(credentials_file)
         server.add(TOKEN_URLS[0], TOKEN)
         server.add(USAGE_URL, USAGE)
@@ -154,8 +139,8 @@ class TestFetchUsage:
         assert stat.S_IMODE(credentials_file.stat().st_mode) == 0o600
         assert not os.path.exists(f"{credentials_file}.tmp")
 
-    def test_credentials_without_chmod(self, api, server, credentials_file, monkeypatch):
-        """MicroPython's os has no chmod."""
+    def test_refresh_works_without_chmod(self, api, server, credentials_file, monkeypatch):
+        # MicroPython's os has no chmod.
         monkeypatch.delattr(api_module.os, "chmod")
         expire_token(credentials_file)
         server.add(TOKEN_URLS[0], TOKEN)

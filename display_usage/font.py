@@ -52,18 +52,18 @@ class BitmapFont:
                 high = middle
         return 0
 
-    def advance(self, text: str, i: int) -> int:
-        """Distance from character i to the next one, including kerning."""
-        advance = self.glyph(text[i])[0]
-        if i + 1 < len(text):
-            advance += self.kern(text[i], text[i + 1])
+    def advance(self, text: str, index: int) -> int:
+        """Distance from the character at index to the next one, including kerning."""
+        advance = self.glyph(text[index])[0]
+        if index + 1 < len(text):
+            advance += self.kern(text[index], text[index + 1])
         return advance
 
     def textlength(self, text: str) -> int:
         return sum(self.advance(text, i) for i in range(len(text)))
 
-    def draw(self, device: framebuf.FrameBuffer, x: int, y: int, text: str) -> None:
-        """Draw the text with its top left corner at x, y (like PIL's draw.text)."""
+    def draw(self, device: framebuf.FrameBuffer, left: int, top: int, text: str) -> None:
+        """Draw the text with its top left corner at left, top (like PIL's draw.text)."""
         for i, char in enumerate(text):
             _, x_offset, y_offset, width, height, start = self.glyph(char)
             if width:
@@ -71,5 +71,5 @@ class BitmapFont:
                 glyph = framebuf.FrameBuffer(
                     bytearray(self.data[start:end]), width, height, framebuf.MONO_HLSB
                 )
-                device.blit(glyph, x + x_offset, y + y_offset, 0)  # 0 = transparent
-            x += self.advance(text, i)
+                device.blit(glyph, left + x_offset, top + y_offset, 0)  # 0 = transparent
+            left += self.advance(text, i)

@@ -5,6 +5,9 @@
 MPREMOTE ?= $(if $(shell command -v mpremote),mpremote,uv run mpremote)
 MPY_CROSS ?= $(if $(shell command -v mpy-cross),mpy-cross,uv run mpy-cross)
 
+# No __pycache__ folders in the project.
+export PYTHONDONTWRITEBYTECODE = 1
+
 help:
 	@echo "Development:"
 	@echo "  devinstall         - Install all packages required for development into .venv"
@@ -17,9 +20,9 @@ help:
 	@echo ""
 	@echo "ESP32 (see README_ESP32_C3.md):"
 	@echo "  esp32              - Compile the ESP32 code to .mpy files in build/esp32"
-	@echo "  esp32-install      - First install: driver, code, main.py, settings.json and credentials.json"
+	@echo "  esp32-install      - First install: driver, code, main.py, settings.py and credentials.json"
 	@echo "  esp32-update       - Copy the current code and main.py (keeps settings and credentials)"
-	@echo "  esp32-settings     - Copy settings.json"
+	@echo "  esp32-settings     - Copy settings.py (compiled)"
 	@echo "  esp32-credentials  - Copy credentials.json (only fresh ones, see README_ESP32_C3.md)"
 	@echo "  esp32-log          - Restart the board and show its log (Ctrl+] to exit)"
 
@@ -55,7 +58,7 @@ devinstall:
 # memory that MicroPython never gives back, and then TLS runs out of memory.
 esp32:
 	rm -fr build/esp32/
-	for file in $$(find display_usage -name '*.py' -not -path '*/pizerow/*'); do \
+	for file in $$(find display_usage -name '*.py'); do \
 		mkdir -p build/esp32/$$(dirname $$file) && \
 		$(MPY_CROSS) -o build/esp32/$${file%.py}.mpy $$file || exit 1; \
 	done
@@ -67,8 +70,8 @@ main.py:
 	@exit 1
 
 
-settings.json:
-	@echo "settings.json is missing: copy settings.example.esp32.json and fill in your Wi-Fi (step 6)" >&2
+settings.py:
+	@echo "settings.py is missing: create it with your Wi-Fi as README_ESP32_C3.md shows (step 6)" >&2
 	@exit 1
 
 
@@ -77,10 +80,11 @@ credentials.json:
 	@exit 1
 
 
-esp32-install: esp32 main.py settings.json credentials.json
+esp32-install: esp32 main.py settings.py credentials.json
 	$(MPREMOTE) mip install ssd1306
 	$(MAKE) esp32-copy
-	$(MPREMOTE) cp settings.json :settings.json + cp credentials.json :credentials.json + reset
+	$(MPY_CROSS) -o build/esp32/settings.mpy settings.py
+	$(MPREMOTE) cp build/esp32/settings.mpy :settings.mpy + cp credentials.json :credentials.json + reset
 
 
 esp32-update: esp32 main.py
@@ -93,8 +97,10 @@ esp32-copy:
 	$(MPREMOTE) cp -r build/esp32/display_usage : + cp main.py :main.py
 
 
-esp32-settings: settings.json
-	$(MPREMOTE) cp settings.json :settings.json + reset
+esp32-settings: settings.py
+	mkdir -p build/esp32
+	$(MPY_CROSS) -o build/esp32/settings.mpy settings.py
+	$(MPREMOTE) cp build/esp32/settings.mpy :settings.mpy + reset
 
 
 esp32-credentials: credentials.json

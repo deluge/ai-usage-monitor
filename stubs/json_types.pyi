@@ -1,11 +1,11 @@
 """
-Types of the JSON data: the usage response, the credentials and settings.json.
+Types of the JSON data: the usage response and the credentials.
 
 Only for mypy: the code imports them in an `if TYPE_CHECKING:` block, at runtime the
 data are plain dicts (MicroPython has no typing module).
 """
 
-from typing import Any, Literal, NotRequired, TypedDict
+from typing import NotRequired, TypedDict
 
 # Usage response of /api/oauth/usage. It has more windows (e.g. "seven_day_opus"),
 # but only these are shown. A window is null if it doesn't apply to the account.
@@ -34,15 +34,3 @@ class TokenResponse(TypedDict):
     access_token: str
     refresh_token: NotRequired[str]
     expires_in: NotRequired[int]  # seconds
-
-# settings.json: each section holds the keyword arguments of one class.
-
-SectionName = Literal["wifi", "timezone", "display", "api", "monitor"]
-Section = dict[str, Any]
-
-class Settings(TypedDict, total=False):
-    wifi: Section
-    timezone: Section
-    display: Section
-    api: Section
-    monitor: Section

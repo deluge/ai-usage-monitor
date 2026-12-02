@@ -54,9 +54,8 @@ clip_pos = 0.55;   // clip position from the front, as a share of the inner dept
 esp_l = 22.6;      // PCB length (USB-C edge to antenna edge)
 esp_w = 18.0;      // PCB width
 esp_t = 1.0;       // PCB thickness
-// true:  header pins point out of the chip side -> board lies chip side up
-// false: header pins point out of the bottom (soldered for a breadboard)
-//        -> board lies chip side down, so the pins still point up
+// true: header pins point out of the chip side, board lies chip side up; false: pins out of
+// the bottom (soldered for a breadboard), board lies chip side down so the pins point up
 chip_up = true;
 esp_plug_h = 17;   // pin header spacer + Dupont plug, measured from the PCB
 usb_h = 3.3;       // USB-C connector height
@@ -96,19 +95,18 @@ lead = 0.6;    // lead-in chamfer on top of the plate lip
 /* [Hidden] */
 $fn = 48;
 eps = 0.01;
-t = face_angle - 90;       // lean-back angle from vertical
+lean = face_angle - 90;       // lean-back angle from vertical
 
-// ---------------- derived dimensions ----------------
 frame_h = glass_h + disp_t;
 frame_d = disp_d + 2*(disp_fit + frame_t);      // frame size along the slant
 frame_w = disp_w + 2*(disp_fit + frame_t);
 
 IL = max(esp_w + 2*(esp_fit + holder_t), frame_w) + 2*cl;   // inner width (x)
 
-s0  = lip_h / cos(t) + 3;                        // slant position of frame bottom
+s0  = lip_h / cos(lean) + 3;                        // slant position of frame bottom
 s_c = s0 + frame_d / 2;                          // display centre along the slant
-L   = s0 + frame_d + frame_h + cl;               // inner slant length (incl. rib chamfer)
-IH  = L * cos(t);                                // inner height
+slant_len   = s0 + frame_d + frame_h + cl;               // inner slant length (incl. rib chamfer)
+IH  = slant_len * cos(lean);                                // inner height
 
 // ESP32: the PCB rests on ledges above the parts on its underside
 under_h = chip_up ? 3.0 : usb_h + 0.3;           // pin stubs or chip side below the PCB
@@ -119,9 +117,9 @@ usb_z = chip_up ? pcb_top + usb_h/2 : pcb_bot - usb_h/2;
 
 // ESP32 front edge kept behind the display back (at plug height) + cable gap,
 // USB-C edge at the back wall
-y_ef  = plug_top * tan(t) + disp_total_t / cos(t) + cable_gap;
+y_ef  = plug_top * tan(lean) + disp_total_t / cos(lean) + cable_gap;
 D_bot = y_ef + esp_l + usb_overhang - 0.9;       // connector reaches 0.9 mm into the wall
-D_top = D_bot - IH * tan(t);                     // inner depth at the top
+D_top = D_bot - IH * tan(lean);                     // inner depth at the top
 esp_x = (IL - esp_w) / 2;                        // PCB left edge (x)
 clip_y  = D_bot * clip_pos;                      // clip centre (y)
 nub_z0  = clip_h - 3;                            // the hook starts here
@@ -138,9 +136,9 @@ ledge_top = disp_d - glass_top_y - glass_gap;    // below / above the glass)
 // End of the display plugs (they point back and down, perpendicular to the face)
 hdr_s = dy0 + disp_d - disp_hdr_y;
 hdr_d = frame_h + disp_plug_h;
-hdr_end = [hdr_s * sin(t) + hdr_d * cos(t), hdr_s * cos(t) - hdr_d * sin(t)];   // [y, z]
+hdr_end = [hdr_s * sin(lean) + hdr_d * cos(lean), hdr_s * cos(lean) - hdr_d * sin(lean)];   // [y, z]
 
-assert(t >= 0 && t <= 40, "face_angle should be between 90 and 130");
+assert(lean >= 0 && lean <= 40, "face_angle should be between 90 and 130");
 assert(min(ledge_bot, ledge_top) > 1.5, "glass_off leaves too little board for the support ledges");
 assert(D_top > 5, "top of the case would be too shallow - increase cable_gap");
 assert(hdr_end[0] < D_bot - 1, "display plugs hit the back wall - increase cable_gap");
@@ -149,7 +147,6 @@ echo(str("Outer size: ", IL + 2*wall, " wide x ", D_bot + 2*wall, " deep x ",
          floor_t + IH + wall, " high (mm)"));
 echo(str("Room between display plugs and ESP32 plugs: ", hdr_end[1] - plug_top, " mm"));
 
-// ---------------- helpers ----------------
 // extrude a 2D (y,z) profile along x
 module xextrude(x0, len) {
     multmatrix([[0, 0, 1, x0], [1, 0, 0, 0], [0, 1, 0, 0]]) linear_extrude(len) children();
@@ -159,8 +156,8 @@ module xextrude(x0, len) {
 // z = outward normal; z = 0 is the inner surface of the front wall
 module face_frame() {
     multmatrix([[1, 0, 0, 0],
-                [0, sin(t), -cos(t), 0],
-                [0, cos(t),  sin(t), 0]]) children();
+                [0, sin(lean), -cos(lean), 0],
+                [0, cos(lean),  sin(lean), 0]]) children();
 }
 
 // local frame of the ESP32: x = along the board (USB-C at x = esp_l),
@@ -170,17 +167,17 @@ module esp_frame() {
 }
 
 module inner_profile(ext = 0) {
-    polygon([[-ext*tan(t), -ext], [IH*tan(t), IH], [D_bot, IH], [D_bot, -ext]]);
+    polygon([[-ext*tan(lean), -ext], [IH*tan(lean), IH], [D_bot, IH], [D_bot, -ext]]);
 }
 
-module slot_y(w, h, len, r = 1.5) {   // rounded slot along +y, centred in x/z
-    rr = min(r, h/2 - eps, w/2 - eps);
+module slot_y(width, height, len, radius = 1.5) {   // rounded slot along +y, centred in x/z
+    rr = min(radius, height/2 - eps, width/2 - eps);
     hull() for (sx = [-1, 1], sz = [-1, 1])
-        translate([sx*(w/2 - rr), 0, sz*(h/2 - rr)])
+        translate([sx*(width/2 - rr), 0, sz*(height/2 - rr)])
             rotate([-90, 0, 0]) cylinder(r = rr, h = len);
 }
 
-// ---------------- display mount (face coordinates) ----------------
+// display mount, in face coordinates
 module display_adds() {
     fw = disp_w + 2*disp_fit;
     fd = disp_d + 2*disp_fit;
@@ -224,15 +221,15 @@ module display_cuts() {
     }
 }
 
-// ---------------- ESP32 holder (ESP32 coordinates) ----------------
+// ESP32 holder, in ESP32 coordinates
 module esp_holder() {
-    h = pcb_top + 0.8;
+    holder_h = pcb_top + 0.8;
     difference() {
         translate([-esp_fit - holder_t, -esp_fit - holder_t, -eps])
-            cube([esp_l + 2*(esp_fit + holder_t), esp_w + 2*(esp_fit + holder_t), h + eps]);
-        translate([-esp_fit, -esp_fit, -1]) cube([esp_l + 2*esp_fit, esp_w + 2*esp_fit, h + 2]);
+            cube([esp_l + 2*(esp_fit + holder_t), esp_w + 2*(esp_fit + holder_t), holder_h + eps]);
+        translate([-esp_fit, -esp_fit, -1]) cube([esp_l + 2*esp_fit, esp_w + 2*esp_fit, holder_h + 2]);
         // open towards the back wall
-        translate([esp_l - 1, -esp_fit - holder_t - 1, -1]) cube([10, esp_w + 2*(esp_fit + holder_t) + 2, h + 2]);
+        translate([esp_l - 1, -esp_fit - holder_t - 1, -1]) cube([10, esp_w + 2*(esp_fit + holder_t) + 2, holder_h + 2]);
     }
     // corner ledges at the antenna end
     for (y = [-esp_fit, esp_w - ledge])
@@ -248,8 +245,7 @@ module esp_holder() {
     }
 }
 
-// ---------------- snap clips (world coordinates) ----------------
-// mirror the left side to the right side
+// snap clips, in world coordinates
 module both_sides() {
     children();
     translate([IL, 0, 0]) mirror([1, 0, 0]) children();
@@ -277,12 +273,11 @@ module clip_groove() {   // left side, in the body wall
         cube([clip_nub + 0.2 + eps, clip_w + 1, clip_h - nub_z0 + 0.6]);
 }
 
-// ---------------- port cutout (world coordinates) ----------------
+// port cutout, in world coordinates
 module port_cuts() {
     translate([esp_x + esp_w/2, D_bot - 1.5, usb_z]) slot_y(usb_cut[0], usb_cut[1], wall + 2.5);
 }
 
-// ---------------- BODY ----------------
 module body() {
     difference() {
         union() {
@@ -301,7 +296,6 @@ module body() {
     }
 }
 
-// ---------------- PLATE ----------------
 module plate() {
     difference() {
         union() {
@@ -317,14 +311,14 @@ module plate() {
             difference() {
                 hull() {
                     xextrude(fit, IL - 2*fit)
-                        polygon([[fit, 0], [fit + (lip_h - lead)*tan(t), lip_h - lead],
+                        polygon([[fit, 0], [fit + (lip_h - lead)*tan(lean), lip_h - lead],
                                  [D_bot - fit, lip_h - lead], [D_bot - fit, 0]]);
                     xextrude(fit + lead, IL - 2*fit - 2*lead)
-                        polygon([[fit + lip_h*tan(t) + lead, lip_h - eps], [fit + lip_h*tan(t) + lead, lip_h],
+                        polygon([[fit + lip_h*tan(lean) + lead, lip_h - eps], [fit + lip_h*tan(lean) + lead, lip_h],
                                  [D_bot - fit - lead, lip_h], [D_bot - fit - lead, lip_h - eps]]);
                 }
                 xextrude(fit + lip_t, IL - 2*fit - 2*lip_t)
-                    polygon([[fit + lip_t - tan(t), -1], [fit + lip_t + (lip_h + 1)*tan(t), lip_h + 1],
+                    polygon([[fit + lip_t - tan(lean), -1], [fit + lip_t + (lip_h + 1)*tan(lean), lip_h + 1],
                              [D_bot - fit - lip_t, lip_h + 1], [D_bot - fit - lip_t, -1]]);
                 if (clips) both_sides() clip_gap();
             }
@@ -335,7 +329,6 @@ module plate() {
     }
 }
 
-// ---------------- ghost parts for assembly view ----------------
 module ghosts() {
     // ESP32 with the space its plugs take
     %esp_frame() {
@@ -354,7 +347,6 @@ module ghosts() {
     }
 }
 
-// ---------------- output ----------------
 module body_print() { translate([0, D_bot, IH + wall]) rotate([180, 0, 0]) body(); }
 module plate_print() { translate([0, 0, floor_t]) plate(); }
 

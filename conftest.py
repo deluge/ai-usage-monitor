@@ -2,21 +2,28 @@ import json
 import time
 
 import pytest
+from luma.core.device import dummy
+from luma.core.interface import serial
+from luma.oled import device as luma_device
 
+import testing.fakes.micropython  # first: puts the fake MicroPython modules in place
+import testing.fakes.project  # first: the default settings, not your settings.py
 from display_usage import api as api_module
+from display_usage import dejavu_sans_11
+from display_usage import monitor as monitor_module
 from display_usage.api import ClaudeApi
-from testing.fakes import micropython
+from display_usage.display import OledM1547pEsp32, OledM1547pPizeroW
+from display_usage.font import BitmapFont
+from display_usage.wifi import Wifi
 from testing.fakes.api import FakeServer
-from testing.fakes.display import FakeDisplay
-
-
-# 2026-11-24 12:00:00 UTC, the time all tests using freezegun run at.
-NOW = 1795521600
+from testing.fakes.data import NOW
+from testing.fakes.display import FakeDisplay, PrimitivesDisplay
+from testing.fakes.micropython import MONO_VLSB, FrameBuffer
 
 
 @pytest.fixture(autouse=True)
 def utc_timezone(monkeypatch):
-    """Run every test in UTC, like the CI, whatever the local timezone is."""
+    # Run every test in UTC, like the CI, whatever the local timezone is.
     monkeypatch.setenv("TZ", "UTC")
     time.tzset()
     yield
@@ -67,6 +74,76 @@ def display():
 
 
 @pytest.fixture
-def micropython_modules(monkeypatch):
-    """Fake machine, network, framebuf, ... modules; returns (clock, network)."""
-    return micropython.install(monkeypatch)
+def screen():
+    return PrimitivesDisplay()
+
+
+@pytest.fixture
+def on_micropython(monkeypatch):
+    monkeypatch.setattr(monitor_module, "MICROPYTHON", True)
+
+
+@pytest.fixture
+def micropython_clock():
+    testing.fakes.micropython.reset()
+    return testing.fakes.micropython.CLOCK
+
+
+@pytest.fixture
+def micropython_network():
+    testing.fakes.micropython.reset()
+    return testing.fakes.micropython.NETWORK
+
+
+@pytest.fixture
+def wifi(micropython_network):
+    return Wifi("Home", "secret")
+
+
+@pytest.fixture
+def tuned_wifi(micropython_network):
+    return Wifi("Home", "secret", hostname="claude", tx_power=8.5)
+
+
+@pytest.fixture
+def font():
+    return BitmapFont(dejavu_sans_11)
+
+
+@pytest.fixture
+def framebuffer():
+    return FrameBuffer(bytearray(128 * 64 // 8), 128, 64, MONO_VLSB)
+
+
+@pytest.fixture
+def esp32_oled():
+    oled = OledM1547pEsp32()
+    oled.device.shown = 0  # ignore the clear screen of the init sequence
+    return oled
+
+
+@pytest.fixture
+def pizerow_hardware(monkeypatch):
+    # luma's in-memory dummy device instead of SPI and the controller.
+    created: dict = {}
+
+    def fake_spi(**kwargs):
+        created["spi"] = kwargs
+        return "serial"
+
+    def fake_controller(spi, width, height, rotate):
+        created["controller"] = (spi, width, height, rotate)
+        device = dummy(width=width, height=height, rotate=rotate, mode="1")
+        monkeypatch.setattr(
+            device, "contrast", lambda level: created.setdefault("contrast", level)
+        )
+        return device
+
+    monkeypatch.setattr(serial, "spi", fake_spi)
+    monkeypatch.setattr(luma_device, "ssd1309", fake_controller)
+    return created
+
+
+@pytest.fixture
+def pizerow_oled(pizerow_hardware):
+    return OledM1547pPizeroW()

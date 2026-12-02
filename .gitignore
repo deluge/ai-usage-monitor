@@ -23,7 +23,7 @@ htmlcov/
 # Your own files in the project folder (see the board guides) #
 ################################################################
 /main.py
-/settings.json
+/settings.py
 
 # Never commit your Claude login #
 ##################################

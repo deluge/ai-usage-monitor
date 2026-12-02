@@ -2,7 +2,7 @@
 Convert DejaVu Sans into bitmap font modules for the ESP32.
 
 MicroPython can't read TTF files, so this renders every printable ASCII character
-on your computer and stores the pixels in Python modules (display_usage/esp32/dejavu_sans_*.py).
+on your computer and stores the pixels in Python modules (display_usage/dejavu_sans_*.py).
 It uses the same font and sizes as the Raspberry Pi, so both displays show the same pixels.
 
 Run it from the project folder (needs Pillow and DejaVuSans.ttf):
@@ -20,7 +20,7 @@ from display_usage.display import BaseDisplay
 
 SIZES = (BaseDisplay.FONT_SIZE, BaseDisplay.SMALL_FONT_SIZE)
 FIRST, LAST = 32, 126
-OUTPUT_DIRECTORY = os.path.join("display_usage", "esp32")
+OUTPUT_DIRECTORY = "display_usage"
 BYTES_PER_LINE = 20
 KERNING_PAIRS_PER_LINE = 25
 KERNING_SHIFTS = (0, -1, -2, 1, -3, 2)
@@ -31,7 +31,8 @@ X_OFFSET_BIAS = 128  # GLYPHS stores x offset + 128, as the offset can be negati
 def glyph_line(
     char: str, advance: int, x_offset: int, y_offset: int, width: int, height: int, start: int
 ) -> str:
-    """One GLYPHS record as a source line: 7 bytes, the start in DATA as 2 bytes big-endian.
+    """
+    One GLYPHS record as a source line: 7 bytes, the start in DATA as 2 bytes big-endian.
 
     A bytes object takes far less RAM on the ESP32 than a tuple per character.
     """
@@ -55,26 +56,27 @@ def render_glyph(
     glyph = image.crop(box)
     width, height = glyph.size
     data = bytearray()
-    for y in range(height):
+    for row in range(height):
         for byte_start in range(0, width, 8):
             byte = 0
             for bit in range(8):
-                x = byte_start + bit
-                if x < width and glyph.getpixel((x, y)):
+                column = byte_start + bit
+                if column < width and glyph.getpixel((column, row)):
                     byte |= 0x80 >> bit
             data.append(byte)
     return advance, box[0] - PADDING, box[1] - PADDING, width, height, bytes(data)
 
 
-def render_pixels(font: ImageFont.FreeTypeFont, text: str, x: int = 0) -> set[int]:
+def render_pixels(font: ImageFont.FreeTypeFont, text: str, left: int = 0) -> set[int]:
     font_size = int(font.size)
     image = Image.new("1", (font_size * 4, font_size * 2 + 2 * PADDING))
-    ImageDraw.Draw(image).text((x + PADDING, PADDING), text, font=font, fill=1)
+    ImageDraw.Draw(image).text((left + PADDING, PADDING), text, font=font, fill=1)
     return {i for i, pixel in enumerate(image.get_flattened_data()) if pixel}
 
 
 def find_kerning(font: ImageFont.FreeTypeFont, chars: list[str]) -> dict[str, int]:
-    """Return {pair: shift} for character pairs that PIL draws closer or wider apart.
+    """
+    Return {pair: shift} for character pairs that PIL draws closer or wider apart.
 
     PIL adjusts some pairs when it draws a whole string (kerning and hinting), but
     not when it measures single characters. Each pair is drawn as a whole and compared

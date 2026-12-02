@@ -97,9 +97,8 @@ lead = 0.6;    // lead-in chamfer on top of the plate lip
 /* [Hidden] */
 $fn = 48;
 eps = 0.01;
-t = face_angle - 90;       // lean-back angle from vertical
+lean = face_angle - 90;       // lean-back angle from vertical
 
-// ---------------- derived dimensions ----------------
 sd_room = sd_port ? 0 : sd_overhang;
 frame_h = glass_h + disp_t;
 frame_d = disp_d + 2*(disp_fit + frame_t);      // frame size along the slant
@@ -107,21 +106,21 @@ frame_w = disp_w + 2*(disp_fit + frame_t);
 
 IL = max(pi_w + sd_room, frame_w) + 2*cl;       // inner width (x)
 
-s0  = lip_h / cos(t) + 3;                        // slant position of frame bottom
+s0  = lip_h / cos(lean) + 3;                        // slant position of frame bottom
 s_c = s0 + frame_d / 2;                          // display centre along the slant
-L   = s0 + frame_d + frame_h + cl;               // inner slant length (incl. rib chamfer)
-IH  = L * cos(t);                                // inner height
+slant_len   = s0 + frame_d + frame_h + cl;               // inner slant length (incl. rib chamfer)
+IH  = slant_len * cos(lean);                                // inner height
 
 // Pi: front edge (GPIO side) kept behind the display back + cable gap
-y_pf  = pi_parts_h * tan(t) + disp_total_t / cos(t) + cable_gap;
+y_pf  = pi_parts_h * tan(lean) + disp_total_t / cos(lean) + cable_gap;
 D_bot = y_pf + pi_d + cl;                        // inner depth at the floor
-D_top = D_bot - IH * tan(t);                     // inner depth at the top
+D_top = D_bot - IH * tan(lean);                     // inner depth at the top
 
 pi_x = (IL - pi_w - sd_room) / 2;                // card room on the right
 
 // clips centred in the free floor between the slanted front wall (at clip
 // height) and the Pi's front edge
-clip_y  = (clip_h * tan(t) + y_pf) / 2;          // clip centre (y)
+clip_y  = (clip_h * tan(lean) + y_pf) / 2;          // clip centre (y)
 nub_z0  = clip_h - 3;                            // the hook starts here
 pcb_bot = pi_standoff_h;
 pcb_top = pcb_bot + pi_t;
@@ -135,11 +134,11 @@ glass_top_y = glass_bot_y + glass_d;
 ledge_bot = glass_bot_y - glass_gap;             // support ledge widths (PCB strips
 ledge_top = disp_d - glass_top_y - glass_gap;    // below / above the glass)
 
-assert(t >= 0 && t <= 40, "face_angle should be between 90 and 130");
+assert(lean >= 0 && lean <= 40, "face_angle should be between 90 and 130");
 assert(min(ledge_bot, ledge_top) > 1.5, "glass_off leaves too little board for the support ledges");
 assert(D_top > 5, "top of the case would be too shallow - increase cable_gap");
-assert(!clips || (clip_y - clip_w/2 > clip_h * tan(t) + 0.5 && clip_y + clip_w/2 < y_pf - 0.5),
-       "snap clips don't fit in front of the Pi - reduce clip_w / clip_h or increase cable_gap");
+assert(!clips || (clip_y - clip_w/2 > clip_h * tan(lean) + 0.5 && clip_y + clip_w/2 < y_pf - 0.5),
+       "snap clips don'lean fit in front of the Pi - reduce clip_w / clip_h or increase cable_gap");
 
 echo(str("Outer size: ", IL + 2*wall, " wide x ", D_bot + 2*wall, " deep x ",
          floor_t + IH + wall, " high (mm)"));
@@ -148,7 +147,6 @@ echo(str("Outer size: ", IL + 2*wall, " wide x ", D_bot + 2*wall, " deep x ",
 function pw(p) = [pi_x + pi_w - p[0], D_bot - cl - p[1]];
 pi_holes = [[3.5, 3.5], [61.5, 3.5], [3.5, 26.5], [61.5, 26.5]];
 
-// ---------------- helpers ----------------
 // extrude a 2D (y,z) profile along x
 module xextrude(x0, len) {
     multmatrix([[0, 0, 1, x0], [1, 0, 0, 0], [0, 1, 0, 0]]) linear_extrude(len) children();
@@ -158,29 +156,29 @@ module xextrude(x0, len) {
 // z = outward normal; z = 0 is the inner surface of the front wall
 module face_frame() {
     multmatrix([[1, 0, 0, 0],
-                [0, sin(t), -cos(t), 0],
-                [0, cos(t),  sin(t), 0]]) children();
+                [0, sin(lean), -cos(lean), 0],
+                [0, cos(lean),  sin(lean), 0]]) children();
 }
 
 module inner_profile(ext = 0) {
-    polygon([[-ext*tan(t), -ext], [IH*tan(t), IH], [D_bot, IH], [D_bot, -ext]]);
+    polygon([[-ext*tan(lean), -ext], [IH*tan(lean), IH], [D_bot, IH], [D_bot, -ext]]);
 }
 
-module slot_y(w, h, len, r = 1.5) {   // rounded slot along +y, centred in x/z
-    rr = min(r, h/2 - eps, w/2 - eps);
+module slot_y(width, height, len, radius = 1.5) {   // rounded slot along +y, centred in x/z
+    rr = min(radius, height/2 - eps, width/2 - eps);
     hull() for (sx = [-1, 1], sz = [-1, 1])
-        translate([sx*(w/2 - rr), 0, sz*(h/2 - rr)])
+        translate([sx*(width/2 - rr), 0, sz*(height/2 - rr)])
             rotate([-90, 0, 0]) cylinder(r = rr, h = len);
 }
 
-module slot_x(w, h, len, r = 1.5) {   // rounded slot along +x, centred in y/z
-    rr = min(r, h/2 - eps, w/2 - eps);
+module slot_x(width, height, len, radius = 1.5) {   // rounded slot along +x, centred in y/z
+    rr = min(radius, height/2 - eps, width/2 - eps);
     hull() for (sy = [-1, 1], sz = [-1, 1])
-        translate([0, sy*(w/2 - rr), sz*(h/2 - rr)])
+        translate([0, sy*(width/2 - rr), sz*(height/2 - rr)])
             rotate([0, 90, 0]) cylinder(r = rr, h = len);
 }
 
-// ---------------- display mount (face coordinates) ----------------
+// display mount, in face coordinates
 module display_adds() {
     fw = disp_w + 2*disp_fit;
     fd = disp_d + 2*disp_fit;
@@ -224,8 +222,7 @@ module display_cuts() {
     }
 }
 
-// ---------------- snap clips (world coordinates) ----------------
-// mirror the left side to the right side
+// snap clips, in world coordinates
 module both_sides() {
     children();
     translate([IL, 0, 0]) mirror([1, 0, 0]) children();
@@ -253,16 +250,16 @@ module clip_groove() {   // left side, in the body wall
         cube([clip_nub + 0.2 + eps, clip_w + 1, clip_h - nub_z0 + 0.6]);
 }
 
-// ---------------- port cutouts (world coordinates) ----------------
+// port cutouts, in world coordinates
 module port_cuts() {
-    z = pcb_top + conn_z;
+    port_z = pcb_top + conn_z;
     yb = D_bot - cl - 0.5;          // from inside, through the back wall
     len = cl + wall + 1;
-    translate([pw([pwr_x, 0])[0], yb, z]) slot_y(usb_cut[0], usb_cut[1], len);
+    translate([pw([pwr_x, 0])[0], yb, port_z]) slot_y(usb_cut[0], usb_cut[1], len);
     if (usb_port)
-        translate([pw([usb_x, 0])[0], yb, z]) slot_y(usb_cut[0], usb_cut[1], len);
+        translate([pw([usb_x, 0])[0], yb, port_z]) slot_y(usb_cut[0], usb_cut[1], len);
     if (hdmi_port)
-        translate([pw([hdmi_x, 0])[0], yb, z]) slot_y(hdmi_cut[0], hdmi_cut[1], len);
+        translate([pw([hdmi_x, 0])[0], yb, port_z]) slot_y(hdmi_cut[0], hdmi_cut[1], len);
     if (sd_port)    // right wall
         translate([pi_x + pi_w - 1, pw([0, sd_y])[1], pcb_top + 0.8])
             slot_x(sd_cut[0], sd_cut[1], IL - pi_x - pi_w + wall + 2);
@@ -271,7 +268,6 @@ module port_cuts() {
             slot_x(cam_cut[0], cam_cut[1], wall + pi_x + 1.5, 1);
 }
 
-// ---------------- BODY ----------------
 module body() {
     difference() {
         union() {
@@ -290,7 +286,6 @@ module body() {
     }
 }
 
-// ---------------- PLATE ----------------
 module plate() {
     difference() {
         union() {
@@ -306,14 +301,14 @@ module plate() {
             difference() {
                 hull() {
                     xextrude(fit, IL - 2*fit)
-                        polygon([[fit, 0], [fit + (lip_h - lead)*tan(t), lip_h - lead],
+                        polygon([[fit, 0], [fit + (lip_h - lead)*tan(lean), lip_h - lead],
                                  [D_bot - fit, lip_h - lead], [D_bot - fit, 0]]);
                     xextrude(fit + lead, IL - 2*fit - 2*lead)
-                        polygon([[fit + lip_h*tan(t) + lead, lip_h - eps], [fit + lip_h*tan(t) + lead, lip_h],
+                        polygon([[fit + lip_h*tan(lean) + lead, lip_h - eps], [fit + lip_h*tan(lean) + lead, lip_h],
                                  [D_bot - fit - lead, lip_h], [D_bot - fit - lead, lip_h - eps]]);
                 }
                 xextrude(fit + lip_t, IL - 2*fit - 2*lip_t)
-                    polygon([[fit + lip_t - tan(t), -1], [fit + lip_t + (lip_h + 1)*tan(t), lip_h + 1],
+                    polygon([[fit + lip_t - tan(lean), -1], [fit + lip_t + (lip_h + 1)*tan(lean), lip_h + 1],
                              [D_bot - fit - lip_t, lip_h + 1], [D_bot - fit - lip_t, -1]]);
                 if (clips) both_sides() clip_gap();
             }
@@ -333,7 +328,6 @@ module plate() {
     }
 }
 
-// ---------------- ghost parts for assembly view ----------------
 module ghosts() {
     %translate([pi_x, D_bot - cl - pi_d, pcb_bot]) cube([pi_w, pi_d, pi_t]);
     %face_frame() {
@@ -343,7 +337,6 @@ module ghosts() {
     }
 }
 
-// ---------------- output ----------------
 module body_print() { translate([0, D_bot, IH + wall]) rotate([180, 0, 0]) body(); }
 module plate_print() { translate([0, 0, floor_t]) plate(); }
 

@@ -4,7 +4,6 @@ from display_usage.errors import HttpError
 
 
 def http_error(url, code, body="", headers=None):
-    """Build an HttpError like ClaudeApi.request_json raises it."""
     return HttpError(code, url, body, headers)
 
 
@@ -35,7 +34,8 @@ class FakeRequest:
 
 
 class FakeServer:
-    """Replacement for requests.request.
+    """
+    Replacement for requests.request.
 
     Answers each URL from its own queue: a dict is returned as JSON with status
     200, an int is returned as that status code with "error <code>" as body, a
@@ -79,7 +79,7 @@ class FakeApi:
 
 
 class FakeWifi:
-    """Replacement for esp32.wifi.Wifi: connect() returns or raises the given results."""
+    """Replacement for wifi.Wifi: connect() returns or raises the given results."""
 
     ssid = "Home"
 

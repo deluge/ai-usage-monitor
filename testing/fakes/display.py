@@ -26,7 +26,8 @@ class FakeDisplay(BaseDisplay):
 
 
 class PrimitivesDisplay(BaseDisplay):
-    """Records the drawing primitives BaseDisplay calls, to test the screen layout.
+    """
+    Records the drawing primitives BaseDisplay calls, to test the screen layout.
 
     Every character is 6 pixels wide.
     """
@@ -44,8 +45,8 @@ class PrimitivesDisplay(BaseDisplay):
     def show(self):
         self.calls.append(("show",))
 
-    def text(self, x, y, text, font):
-        self.calls.append(("text", x, y, text, font))
+    def text(self, left, top, text, font):
+        self.calls.append(("text", left, top, text, font))
 
     def textlength(self, text, font):
         return 6 * len(text)

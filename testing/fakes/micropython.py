@@ -1,16 +1,39 @@
-"""Fakes for the MicroPython modules the ESP32 code imports.
+"""
+Fakes for the MicroPython modules the ESP32 code imports (machine, network, framebuf, ...).
 
-install() puts them into sys.modules, so display_usage.esp32 can be imported
-and tested with CPython.
+Importing this module puts them into sys.modules, so the ESP32 code can be imported and
+tested with CPython. conftest.py imports it before any code; reset() clears their state.
 """
 
 import sys
 import time
 import types
+from typing import Any
+
+
+MONO_HLSB = "MONO_HLSB"
+MONO_VLSB = "MONO_VLSB"
+STA_IF = 0
+STAT_IDLE = 1000
+STAT_CONNECTING = 1001
+STAT_WRONG_PASSWORD = 202
+STAT_NO_AP_FOUND = 201
+
+
+def install():
+    sys.modules.update(MODULES)
+    time.ticks_ms = CLOCK.ticks_ms  # type: ignore[attr-defined]
+    time.ticks_diff = CLOCK.ticks_diff  # type: ignore[attr-defined]
+
+
+def reset():
+    CLOCK.ms = 0
+    CLOCK.synced = 0
+    NETWORK.hostnames.clear()
 
 
 class FrameBuffer:
-    """Monochrome framebuffer storing its pixels in a set of lit (x, y) positions."""
+    """Monochrome framebuffer storing its pixels in a set of lit (column, row) positions."""
 
     def __init__(self, buffer, width, height, format=None):
         self.width = width
@@ -18,43 +41,41 @@ class FrameBuffer:
         self.pixels = set()
         if format == MONO_HLSB:
             row_bytes = (width + 7) // 8
-            for y in range(height):
-                for x in range(width):
-                    if buffer[y * row_bytes + x // 8] & (0x80 >> (x % 8)):
-                        self.pixels.add((x, y))
+            for row in range(height):
+                for column in range(width):
+                    if buffer[row * row_bytes + column // 8] & (0x80 >> (column % 8)):
+                        self.pixels.add((column, row))
 
     def fill(self, color):
         self.pixels = (
-            {(x, y) for x in range(self.width) for y in range(self.height)} if color else set()
+            {(column, row) for column in range(self.width) for row in range(self.height)}
+            if color
+            else set()
         )
 
-    def fill_rect(self, x, y, width, height, color):
-        for column in range(x, x + width):
-            for row in range(y, y + height):
+    def fill_rect(self, left, top, width, height, color):
+        for column in range(left, left + width):
+            for row in range(top, top + height):
                 self.pixel(column, row, color)
 
-    def rect(self, x, y, width, height, color):
-        for column in range(x, x + width):
-            self.pixel(column, y, color)
-            self.pixel(column, y + height - 1, color)
-        for row in range(y, y + height):
-            self.pixel(x, row, color)
-            self.pixel(x + width - 1, row, color)
+    def rect(self, left, top, width, height, color):
+        for column in range(left, left + width):
+            self.pixel(column, top, color)
+            self.pixel(column, top + height - 1, color)
+        for row in range(top, top + height):
+            self.pixel(left, row, color)
+            self.pixel(left + width - 1, row, color)
 
-    def pixel(self, x, y, color):
-        if 0 <= x < self.width and 0 <= y < self.height:
+    def pixel(self, column, row, color):
+        if 0 <= column < self.width and 0 <= row < self.height:
             if color:
-                self.pixels.add((x, y))
+                self.pixels.add((column, row))
             else:
-                self.pixels.discard((x, y))
+                self.pixels.discard((column, row))
 
-    def blit(self, source, x, y, key=-1):
-        for source_x, source_y in source.pixels:
-            self.pixel(x + source_x, y + source_y, 1)
-
-
-MONO_HLSB = "MONO_HLSB"
-MONO_VLSB = "MONO_VLSB"
+    def blit(self, source, left, top, key=-1):
+        for source_column, source_row in source.pixels:
+            self.pixel(left + source_column, top + source_row, 1)
 
 
 class SSD1306_SPI(FrameBuffer):
@@ -126,13 +147,6 @@ class WLAN:
             raise self.connect_error
 
 
-STA_IF = 0
-STAT_IDLE = 1000
-STAT_CONNECTING = 1001
-STAT_WRONG_PASSWORD = 202
-STAT_NO_AP_FOUND = 201
-
-
 class Clock:
     """Stands in for time.ticks_ms() and ntptime.settime()."""
 
@@ -143,49 +157,34 @@ class Clock:
     def ticks_ms(self):
         return self.ms
 
-    @staticmethod
-    def ticks_diff(new, old):
+    def ticks_diff(self, new, old):
         return new - old
 
     def settime(self):
         self.synced += 1
 
 
-def install(monkeypatch):
-    """Put the fake modules into sys.modules and return the clock and network module."""
-    clock = Clock()
-    hostnames: list[str] = []
-    network = types.SimpleNamespace(
-        WLAN=WLAN,
-        STA_IF=STA_IF,
-        STAT_IDLE=STAT_IDLE,
-        STAT_CONNECTING=STAT_CONNECTING,
-        STAT_WRONG_PASSWORD=STAT_WRONG_PASSWORD,
-        STAT_NO_AP_FOUND=STAT_NO_AP_FOUND,
-        hostnames=hostnames,
-        hostname=hostnames.append,
-    )
+# Instances of the classes above, so they can't move to the top.
+CLOCK = Clock()
+NETWORK = types.SimpleNamespace(
+    WLAN=WLAN,
+    STA_IF=STA_IF,
+    STAT_IDLE=STAT_IDLE,
+    STAT_CONNECTING=STAT_CONNECTING,
+    STAT_WRONG_PASSWORD=STAT_WRONG_PASSWORD,
+    STAT_NO_AP_FOUND=STAT_NO_AP_FOUND,
+    hostnames=[],
+)
+NETWORK.hostname = NETWORK.hostnames.append
+MODULES: dict[str, Any] = {
+    "framebuf": types.SimpleNamespace(
+        FrameBuffer=FrameBuffer, MONO_HLSB=MONO_HLSB, MONO_VLSB=MONO_VLSB
+    ),
+    "machine": types.SimpleNamespace(Pin=Pin, SPI=SPI),
+    "ssd1306": types.SimpleNamespace(SSD1306_SPI=SSD1306_SPI),
+    "network": NETWORK,
+    "ntptime": types.SimpleNamespace(settime=CLOCK.settime),
+}
 
-    modules = {
-        "framebuf": types.SimpleNamespace(
-            FrameBuffer=FrameBuffer, MONO_HLSB=MONO_HLSB, MONO_VLSB=MONO_VLSB
-        ),
-        "machine": types.SimpleNamespace(Pin=Pin, SPI=SPI),
-        "ssd1306": types.SimpleNamespace(SSD1306_SPI=SSD1306_SPI),
-        "network": network,
-        "ntptime": types.SimpleNamespace(settime=clock.settime),
-    }
-    for name, module in modules.items():
-        monkeypatch.setitem(sys.modules, name, module)
-    # Forget the modules imported with the fakes of an earlier test, so they are
-    # imported again with these ones (also from the package, where a submodule is
-    # cached as an attribute after its first import).
-    import display_usage.esp32
 
-    for name in ("app", "display", "font", "wifi"):
-        monkeypatch.delitem(sys.modules, f"display_usage.esp32.{name}", raising=False)
-        monkeypatch.delattr(display_usage.esp32, name, raising=False)
-
-    monkeypatch.setattr(time, "ticks_ms", clock.ticks_ms, raising=False)
-    monkeypatch.setattr(time, "ticks_diff", clock.ticks_diff, raising=False)
-    return clock, network
+install()

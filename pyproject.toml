@@ -21,12 +21,12 @@ testing = [
 	"pytest>=9.2,<9.3",
 	"pytest-cov>=7.1.0,<7.2",
 	"requests>=2.34,<2.35",
-	"ruff>=0.17.3",
-	"types-requests>=2.33,<2.35",  # types of the requests library for mypy
+	"ruff>=0.17.3,<0.18",
+	"types-requests>=2.33,<2.34",  # types of the requests library for mypy
 ]
 develop = [
 	"ai-usage-monitor[testing]",
-	"esptool>=5.7,<6",  # flashes the MicroPython firmware onto the ESP32
+	"esptool>=5.7,<5.8",  # flashes the MicroPython firmware onto the ESP32
 	"ipdb>=0.13.13,<0.14",
 	"mpremote>=1.29,<1.30",  # copies files to the ESP32 (make esp32-install, esp32-update, ...)
 ]
@@ -74,13 +74,16 @@ source = [
 
 omit = [
 	"*/__init__.py",
-	"display_usage/esp32/dejavu_sans_*.py",  # generated font data
+	"display_usage/dejavu_sans_*.py",  # generated font data
 ]
 
 [tool.coverage.report]
+fail_under = 100
+show_missing = true
+skip_covered = true
 exclude_lines = [
 	"raise NotImplementedError",
-	"except ImportError:",  # fallbacks for MicroPython
+	"except ImportError",  # fallbacks for MicroPython and the other board's drivers
 	"if TYPE_CHECKING:",  # imports and types only for mypy
 ]
 

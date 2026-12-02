@@ -1,84 +1,88 @@
 """
-Settings file of the start scripts (display_usage/pizerow/app.py, display_usage/esp32/app.py).
+Default settings of the monitor.
 
-A JSON object with one section per class; each section holds the keyword arguments
-of that class, so the settings are the ones listed in the READMEs:
+Your own settings.py next to main.py imports them and changes what you need:
 
-  {"wifi": {"ssid": "...", "password": "..."},      (ESP32 only)
-   "timezone": {"utc_offset": 1, "dst": "eu"},
-   "display": {"contrast": 200},
-   "api": {"timeout": 20},
-   "monitor": {"api_request_interval": 120}}
+    from display_usage.settings import *  # noqa: F403
 
-Every section is optional, except "wifi" on the ESP32.
+    WIFI_SSID = "my-wifi-name"
+    WIFI_PASSWORD = "my-wifi-password"
+    TIMEZONE_UTC_OFFSET = 1
+    TIMEZONE_DST = "eu"
+    STALE_AFTER = 900
+
+A misspelled WIFI_, TIMEZONE_, DISPLAY_, API_ or MONITOR_ name stops the start with an error.
 """
 
-import json
+# Required on the ESP32: your Wi-Fi (2.4 GHz).
+WIFI_SSID = ""
+WIFI_PASSWORD = ""
+WIFI_HOSTNAME = "usage-monitor"
+WIFI_TX_POWER: "float | None" = None  # dBm; try 8.5 if the ESP32 doesn't connect
 
-from display_usage.api import ClaudeApi
-from display_usage.errors import SettingsError
-from display_usage.monitor import UsageMonitor
-from display_usage.utils import Timezone
+# Standard (winter) offset in hours, e.g. 1 for Central Europe; None uses the system timezone,
+# which the ESP32 doesn't have. Summer time rule: "eu", "us" or None.
+TIMEZONE_UTC_OFFSET: "float | None" = None
+TIMEZONE_DST: "str | None" = None
 
+# None keeps the board's default (see the board guides).
+DISPLAY_CONTRAST: "int | None" = None
+DISPLAY_GPIO_DATA_COMMAND: "int | None" = None
+DISPLAY_GPIO_RESET: "int | None" = None
+DISPLAY_BUS_SPEED_HZ: "int | None" = None
+# Raspberry Pi only; DISPLAY_ROTATE = 2 turns the picture upside down.
+DISPLAY_CONTROLLER: "str | None" = None
+DISPLAY_ROTATE: "int | None" = None
+DISPLAY_SPI_PORT: "int | None" = None
+DISPLAY_SPI_DEVICE: "int | None" = None
+# ESP32 only; DISPLAY_FLIP = True turns the picture upside down.
+DISPLAY_FLIP: "bool | None" = None
+DISPLAY_GPIO_CLOCK: "int | None" = None
+DISPLAY_GPIO_DATA: "int | None" = None
+DISPLAY_GPIO_CHIP_SELECT: "int | None" = None
+DISPLAY_SPI_BUS: "int | None" = None
 
-TYPE_CHECKING = False  # MicroPython has no typing module; mypy treats this as True
-if TYPE_CHECKING:
-    from collections.abc import Callable
-    from typing import Any, TypeVar
+# luma.oled's init sequence: MicroPython's ssd1306 driver also sends 0xAD 0x30 (SSD1306
+# internal IREF), which makes an SSD1309 show grey vertical streaks below lit pixels.
+SSD1309_INIT = (
+    0xAE,  # display off
+    0xD5, 0x80,  # clock divide ratio / oscillator frequency
+    0xA8, 0x3F,  # multiplex ratio: 64 rows
+    0xD3, 0x00,  # display offset
+    0x40,  # start line 0
+    0x8D, 0x14,  # charge pump on (ignored by the SSD1309)
+    0x20, 0x00,  # horizontal addressing mode
+    0xA1,  # segment remap
+    0xC8,  # COM scan direction: remapped
+    0xDA, 0x12,  # COM pins configuration
+    0xD9, 0xF1,  # pre-charge period
+    0xDB, 0x40,  # VCOMH deselect level
+    0xA4,  # output follows RAM contents
+    0xA6,  # not inverted
+    0xAF,  # display on
+)  # fmt: skip
 
-    from display_usage.display import BaseDisplay
-    from display_usage.json_types import SectionName, Settings
-    from display_usage.monitor import WifiConnection
+# Raspberry Pi: the controllers DISPLAY_CONTROLLER can name, and the TrueType font folder.
+PI_CONTROLLERS = ("ssd1306", "ssd1309")
+FONT_DIRECTORY = "/usr/share/fonts/truetype/dejavu/"
 
-    T = TypeVar("T")
+API_CREDENTIALS_FILE = "credentials.json"
+API_TIMEOUT = 20  # seconds
 
-SECTIONS = ("wifi", "timezone", "display", "api", "monitor")
+MONITOR_API_REQUEST_INTERVAL = 120
+MONITOR_DISPLAY_REFRESH_INTERVAL = 30
 
-
-def load_settings(path: str) -> "Settings":
-    """Read the settings file; a missing file means all defaults."""
-    try:
-        with open(path) as settings_handle:
-            settings: Settings = json.load(settings_handle)
-    except OSError:
-        return {}
-    except ValueError as error:
-        raise SettingsError(f"{path} is not valid JSON: {error}")
-    if not isinstance(settings, dict):
-        raise SettingsError(f"{path} must contain a JSON object")
-    for section, values in settings.items():
-        if section not in SECTIONS:
-            raise SettingsError(f"Unknown section {section!r} in {path}")
-        if not isinstance(values, dict):
-            raise SettingsError(f"Section {section!r} in {path} must be a JSON object")
-    return settings
-
-
-def create(
-    cls: "Callable[..., T]", settings: "Settings", section: "SectionName", **arguments: "Any"
-) -> "T":
-    """Create cls with the settings of the section, reporting misspelled settings clearly."""
-    arguments.update(settings.get(section, {}))
-    try:
-        return cls(**arguments)
-    except (TypeError, ValueError) as error:  # unknown setting or invalid value
-        raise SettingsError(f"Section {section!r}: {error}")
-
-
-def build_monitor(
-    settings: "Settings",
-    display_class: "Callable[..., BaseDisplay]",
-    wifi_class: "Callable[..., WifiConnection] | None" = None,
-) -> UsageMonitor:
-    """Create the UsageMonitor with its Wi-Fi, API and display from the settings."""
-    wifi = None
-    if wifi_class is not None:
-        if "wifi" not in settings:
-            raise SettingsError("The settings need a 'wifi' section with ssid and password")
-        wifi = create(wifi_class, settings, "wifi")
-    elif "wifi" in settings:
-        raise SettingsError("This board doesn't use the 'wifi' section")
-    api = create(ClaudeApi, settings, "api")
-    timezone = create(Timezone, settings, "timezone")
-    display = create(display_class, settings, "display", timezone=timezone)
-    return create(UsageMonitor, settings, "monitor", api=api, oled=display, wifi=wifi)
+# Seconds after the 1st, 2nd, ... auth failure in a row (the last one repeats); a retry
+# can cost three requests (usage, token refresh, usage), so stay clear of rate limits.
+AUTH_RETRY_DELAYS = (10, 30, 120, 600)
+# Show "Check token" on the display from this many consecutive auth failures on.
+AUTH_FAILURES_BEFORE_MESSAGE = 3
+API_ERROR_RETRY_DELAY = 60
+RATE_LIMIT_BASE_DELAY = 120
+RATE_LIMIT_MAX_DELAY = 900
+NO_CREDENTIALS_RETRY_DELAY = 30
+NETWORK_ERROR_RETRY_DELAY = 15
+WIFI_ERROR_RETRY_DELAY = 15
+WIFI_WAIT_DELAY = 1
+FRAME_DELAY = 0.5  # speed of the loading animation
+STALE_AFTER = 600
