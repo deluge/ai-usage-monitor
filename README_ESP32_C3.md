@@ -1,8 +1,8 @@
 # AI Usage Monitor on an ESP32-C3 Super Mini
 
-This guide covers the ESP32-C3 specific steps. Everything both boards have in common (what the display shows, the credentials, sharing the login, common settings) is in the main [README](README.md).
+This guide covers the ESP32-C3 specific steps. General topics (the display, the credentials, sharing the login, general settings) are in the main [README](README.md).
 
-The ESP32 runs [MicroPython](https://micropython.org/) and the same code as the Pi ([`display_usage/`](display_usage/)). Only the display driver (`OledM1547pEsp32` in [`display_usage/display.py`](display_usage/display.py)), the bitmap fonts and the Wi-Fi connection ([`display_usage/wifi.py`](display_usage/wifi.py)) are ESP32-specific. It brings the Pi's font (DejaVu Sans) along as bitmaps, so the display looks exactly the same.
+The ESP32 runs [MicroPython](https://micropython.org/) with the code in [`display_usage/`](display_usage/). Its display driver is `OledM1547pEsp32` in [`display_usage/display.py`](display_usage/display.py), the Wi-Fi connection is in [`display_usage/wifi.py`](display_usage/wifi.py), and the font (DejaVu Sans) comes as pre-rendered bitmaps.
 
 ## Hardware
 
@@ -18,7 +18,7 @@ For the case (optional):
 
 ## Case
 
-The [`3Dprint`](3Dprint/) folder contains a 3D-printable desk case for the ESP32 (`esp32c3_oled154_wedge.scad` / `.stl`). It's a smaller version of the [Pi case](README_RASPBERRY_PI.md#case): the display leans back 35°, the ESP32 lies flat on the bottom plate behind it, with its USB-C port in the back wall. With the default settings it is about 52 × 51 × 46 mm (W × D × H); the depth comes from the Dupont plugs on the pin headers, which stand about 17 mm tall.
+The [`3Dprint`](3Dprint/) folder contains a 3D-printable desk case for the ESP32 (`esp32c3_oled154_wedge.scad` / `.stl`). The display leans back 35°, the ESP32 lies flat on the bottom plate behind it, with its USB-C port in the back wall. With the default settings it is about 52 × 51 × 46 mm (W × D × H); the depth comes from the Dupont plugs on the pin headers, which stand about 17 mm tall.
 
 ![ESP32 case body with USB-C opening and display window, bottom plate with ESP32 holder and snap clips](docs/cases/esp32_c3/case1.png)
 
@@ -36,7 +36,7 @@ Open the `.scad` file in [OpenSCAD](https://openscad.org/) to adjust it (Window 
 
 OpenSCAD prints the resulting size in its console.
 
-## Differences from the Pi version
+## Good to know
 
 - **Time:** The clock is set from the internet (NTP) and the timezone is set in your `settings.py` (see [`TIMEZONE_UTC_OFFSET`](README.md#configuration)).
 - **Security:** MicroPython's `requests` doesn't verify TLS certificates. Someone who controls your network could intercept the connection and read your Claude login. Only use the ESP32 on a network you trust. The credentials are also stored unencrypted in the ESP32's flash, so anyone who can plug into its USB port can read them.
@@ -217,9 +217,9 @@ make esp32-settings
 | `DISPLAY_GPIO_RESET` | `4` | GPIO of the RES pin |
 | `DISPLAY_SPI_BUS` | `1` | Hardware SPI bus |
 | `DISPLAY_BUS_SPEED_HZ` | `8000000` | SPI clock; lower it if the picture shows glitches |
-| `SSD1309_INIT` | luma.oled's sequence | Commands sent to the display controller at start (see `display_usage/settings.py`) |
+| `SSD1309_INIT` | SSD1309 sequence | Commands sent to the display controller at start (see `display_usage/settings.py`) |
 
-Two more [fixed values](README.md#fixed-values) only matter on the ESP32 (set them in `settings.py`): `WIFI_ERROR_RETRY_DELAY` (`15`, seconds to wait after a Wi-Fi error) and `WIFI_WAIT_DELAY` (`1`, seconds between checks while connecting).
+Two more [fixed values](README.md#fixed-values) for the Wi-Fi (set them in `settings.py`): `WIFI_ERROR_RETRY_DELAY` (`15`, seconds to wait after a Wi-Fi error) and `WIFI_WAIT_DELAY` (`1`, seconds between checks while connecting).
 
 To regenerate the bitmap fonts after changing the font sizes, download `DejaVuSans.ttf` and run `uv run --no-project --with pillow python -B -m tools.make_esp32_fonts /path/to/DejaVuSans.ttf` in the project folder.
 
@@ -233,7 +233,7 @@ See also the [common problems](README.md#troubleshooting) in the main README. To
 | `mpremote: no device found` | Board not detected over USB | Use a USB-C cable with data lines (many only charge) and plug it in directly, not through a hub |
 | `main.py is missing` when running `make` | Your `main.py` isn't in the project folder | Create it (step 7) |
 | `settings.py is missing` (from `make` or in the log) / `settings.py needs WIFI_SSID` | Settings missing or not on the board | Create `settings.py` (step 6) and run `make esp32-settings` |
-| `SettingsError: Unknown setting …` / `… isn't used by …` / `ValueError` / `SyntaxError` | Misspelled setting, a `DISPLAY_` setting of the other board, an invalid value or a typo in `settings.py` | Fix `settings.py` (see [Configuration](#configuration)) and run `make esp32-settings` |
+| `SettingsError: Unknown setting …` / `… isn't used by …` / `ValueError` / `SyntaxError` | Misspelled setting, a `DISPLAY_` setting this display doesn't use, an invalid value or a typo in `settings.py` | Fix `settings.py` (see [Configuration](#configuration)) and run `make esp32-settings` |
 | `ImportError: no module named 'ssd1306'` | Driver missing | `mpremote mip install ssd1306` |
 | `No credentials` | File missing | Save `credentials.json` in the project folder (step 5) and run `make esp32-credentials` |
 | `HTTP 401` | Old credentials copied to the board | See [New credentials](#new-credentials) |
@@ -243,5 +243,5 @@ See also the [common problems](README.md#troubleshooting) in the main README. To
 | `No network?` / `Network error` in the log | No internet, or the clock sync (NTP) failed | Check your router; the board keeps retrying |
 | `Network error: 16` in the log, after `Clock synced.` | Not enough free memory for the TLS connection, usually because `.py` files were copied instead of the compiled `.mpy` files | `make esp32-update`; check that `mpremote ls :display_usage` lists only `.mpy` files |
 | `MemoryError` in the log | Not enough free memory for the TLS connection | Reset the board; make sure no other code runs in `boot.py` |
-| Grey vertical streaks below the text | Display controller set up with SSD1306 values | `make esp32-update`; the ESP32 driver uses the SSD1309 setup of the Pi |
+| Grey vertical streaks below the text | Display controller set up with SSD1306 values | `make esp32-update`; the driver sends the SSD1309 init sequence (`SSD1309_INIT`) |
 | esptool can't connect | Board not in download mode | Hold BOOT, press RESET, release BOOT |

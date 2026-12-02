@@ -22,7 +22,7 @@ A small desk display for your Claude usage limits: a 1.54" OLED shows your **cur
 
 ## The display
 
-Both boards use the same module: 1.54" OLED, 128×64, 7-pin SPI (SSD1309 controller; SSD1306 variants work too), plus 7 female-to-female jumper wires.
+The display is a 1.54" OLED, 128×64, 7-pin SPI (SSD1309 controller; SSD1306 variants work too), plus 7 female-to-female jumper wires.
 
 ![1.54" OLED module oled_m154_7p, front and back](docs/displays/oled_m154_7p/display.png)
 
@@ -65,7 +65,7 @@ TIMEZONE_UTC_OFFSET = 1
 TIMEZONE_DST = "eu"
 ```
 
-The `DISPLAY_*` and `WIFI_*` settings are listed in the board guides; these apply to both boards:
+The `DISPLAY_*` and `WIFI_*` settings are listed in the board guides. General settings:
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -76,7 +76,7 @@ The `DISPLAY_*` and `WIFI_*` settings are listed in the board guides; these appl
 | `MONITOR_API_REQUEST_INTERVAL` | `120` | Seconds between API requests (don't go too low) |
 | `MONITOR_DISPLAY_REFRESH_INTERVAL` | `30` | Seconds between redraws (updates the countdown) |
 
-A misspelled `WIFI_`, `TIMEZONE_`, `DISPLAY_`, `API_` or `MONITOR_` setting, or a `DISPLAY_` setting of the other board, stops the start with a message in the log.
+A misspelled `WIFI_`, `TIMEZONE_`, `DISPLAY_`, `API_` or `MONITOR_` setting, or a `DISPLAY_` setting your display doesn't use, stops the start with a message in the log.
 
 ### Fixed values
 
@@ -106,7 +106,7 @@ See the board guides for wiring, network and startup problems.
 
 ## About the project
 
-The display shows `Current 42%` / `Reset 00:30 (0h54)` for the 5-hour window and `Weekly 18%` / `Reset Thu 29.10. 09:00` for the 7-day window, fetched every 2 minutes. Both boards run the same code ([`display_usage/`](display_usage/)) with the same font, so they look identical. [`3Dprint/`](3Dprint/) has printable cases for both boards (see the board guides).
+The display shows `Current 42%` / `Reset 00:30 (0h54)` for the 5-hour window and `Weekly 18%` / `Reset Thu 29.10. 09:00` for the 7-day window, fetched every 2 minutes. The code is in [`display_usage/`](display_usage/); [`3Dprint/`](3Dprint/) has printable cases (see the board guides).
 
 It reads the same numbers as `/usage` in Claude Code from the endpoint `https://api.anthropic.com/api/oauth/usage` and refreshes the login token itself.
 

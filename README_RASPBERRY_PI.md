@@ -1,6 +1,6 @@
 # AI Usage Monitor on a Raspberry Pi Zero W
 
-This guide covers the Raspberry Pi specific steps. Everything both boards have in common (what the display shows, the credentials, sharing the login, common settings) is in the main [README](README.md).
+This guide covers the Raspberry Pi specific steps. General topics (the display, the credentials, sharing the login, general settings) are in the main [README](README.md).
 
 ## Hardware
 
@@ -187,5 +187,5 @@ See also the [common problems](README.md#troubleshooting) in the main README.
 | Stays black | Wrong controller, SPI off or wiring | Set `DISPLAY_CONTROLLER = "ssd1306"`; check `ls /dev/spidev*`; recheck wiring and 3.3 V |
 | `settings.py is missing next to main.py` | No `settings.py` | Create it in the project folder (step 6) |
 | `No credentials` | File missing | Create `credentials.json` in the project folder (step 5) |
-| `SettingsError: Unknown setting …` / `… isn't used by …` / `ValueError` / `SyntaxError` | Misspelled setting, a `DISPLAY_` setting of the other board, an invalid value or a typo in `settings.py` | Fix `settings.py` (see [Configuration](#configuration)) |
+| `SettingsError: Unknown setting …` / `… isn't used by …` / `ValueError` / `SyntaxError` | Misspelled setting, a `DISPLAY_` setting this display doesn't use, an invalid value or a typo in `settings.py` | Fix `settings.py` (see [Configuration](#configuration)) |
 | `Loading...` forever | No network | Check Wi-Fi; see `journalctl -u usage-monitor` |

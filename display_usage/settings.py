@@ -1,19 +1,3 @@
-"""
-Default settings of the monitor.
-
-Your own settings.py next to main.py imports them and changes what you need:
-
-    from display_usage.settings import *  # noqa: F403
-
-    WIFI_SSID = "my-wifi-name"
-    WIFI_PASSWORD = "my-wifi-password"
-    TIMEZONE_UTC_OFFSET = 1
-    TIMEZONE_DST = "eu"
-    STALE_AFTER = 900
-
-A misspelled WIFI_, TIMEZONE_, DISPLAY_, API_ or MONITOR_ name stops the start with an error.
-"""
-
 # Required on the ESP32: your Wi-Fi (2.4 GHz).
 WIFI_SSID = ""
 WIFI_PASSWORD = ""
@@ -68,21 +52,23 @@ FONT_DIRECTORY = "/usr/share/fonts/truetype/dejavu/"
 
 API_CREDENTIALS_FILE = "credentials.json"
 API_TIMEOUT = 20  # seconds
+API_ERROR_RETRY_DELAY = 60
 
 MONITOR_API_REQUEST_INTERVAL = 120
 MONITOR_DISPLAY_REFRESH_INTERVAL = 30
 
-# Seconds after the 1st, 2nd, ... auth failure in a row (the last one repeats); a retry
-# can cost three requests (usage, token refresh, usage), so stay clear of rate limits.
 AUTH_RETRY_DELAYS = (10, 30, 120, 600)
-# Show "Check token" on the display from this many consecutive auth failures on.
 AUTH_FAILURES_BEFORE_MESSAGE = 3
-API_ERROR_RETRY_DELAY = 60
+
 RATE_LIMIT_BASE_DELAY = 120
 RATE_LIMIT_MAX_DELAY = 900
+
 NO_CREDENTIALS_RETRY_DELAY = 30
+
 NETWORK_ERROR_RETRY_DELAY = 15
+
 WIFI_ERROR_RETRY_DELAY = 15
 WIFI_WAIT_DELAY = 1
-FRAME_DELAY = 0.5  # speed of the loading animation
+
+FRAME_DELAY = 0.5
 STALE_AFTER = 600
