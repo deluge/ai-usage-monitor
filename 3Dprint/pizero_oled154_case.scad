@@ -11,6 +11,11 @@
 //            flat top on the bed; the window top edge is a ~40 mm bridge)
 //    PLATE - bottom plate with the Pi standoffs, press-fits into the body
 //
+//  Two snap clips on the plate (left and right) click into grooves on the
+//  inside of the body walls; to open the case, pull the plate off firmly
+//  (the hooks are angled so they let go). They sit in front of the Pi,
+//  where the floor is free.
+//
 //  part = "print"    -> both parts laid out for printing
 //  part = "assembly" -> assembled, with ghosted Pi + display
 // =====================================================================
@@ -31,6 +36,13 @@ fit       = 0.1;  // plate-lip fit tolerance per side (increase if too tight)
 lip_h     = 3.0;   // how high the plate lip reaches into the body
 lip_t     = 1.2;   // lip thickness
 vents     = true;  // ventilation slots in the plate
+
+/* [Snap clips] */
+clips    = true;   // snap clips left and right that hold the plate in the body
+clip_w   = 8;      // clip width (front to back)
+clip_h   = 8;      // clip height above the plate
+clip_t   = 1.2;    // clip thickness (thinner = easier to snap)
+clip_nub = 0.6;    // how far the hook sticks out (more = holds tighter)
 
 /* [Raspberry Pi Zero] */
 pi_w   = 65;
@@ -74,10 +86,7 @@ active_top  = 2.5;    // visible area distance from the top glass edge
 active_off = [active_left + active_w/2 - glass_w/2,
               glass_d/2 - active_top - active_d/2];
 window_margin = 0.0;  // extra window size around the visible area
-// Display mounting holes: centre-to-centre spacing, centred on the board
-disp_hole_spacing = [37.5, 33.1];   // left-right, top-bottom
-disp_standoff_d = 4.0;     // shrunk automatically if it would touch the glass
-disp_screw_d    = 1.7;     // pilot for M2 self-tapping screws
+glass_gap = 0.3;           // gap between the glass edge and the support ledges
 disp_fit = 0.3;            // gap around display PCB in the locating frame
 frame_t  = 1.2;            // locating frame wall
 
@@ -109,6 +118,11 @@ D_bot = y_pf + pi_d + cl;                        // inner depth at the floor
 D_top = D_bot - IH * tan(t);                     // inner depth at the top
 
 pi_x = (IL - pi_w - sd_room) / 2;                // card room on the right
+
+// clips centred in the free floor between the slanted front wall (at clip
+// height) and the Pi's front edge
+clip_y  = (clip_h * tan(t) + y_pf) / 2;          // clip centre (y)
+nub_z0  = clip_h - 3;                            // the hook starts here
 pcb_bot = pi_standoff_h;
 pcb_top = pcb_bot + pi_t;
 
@@ -116,19 +130,16 @@ dcx = IL / 2;                                    // display centre (x)
 dx0 = dcx - disp_w / 2;                          // display PCB corner (face coords)
 dy0 = s_c - disp_d / 2;
 
-hx0 = (disp_w - disp_hole_spacing[0]) / 2;
-hy0 = (disp_d - disp_hole_spacing[1]) / 2;
-disp_holes = [[hx0, hy0], [disp_w - hx0, hy0],
-              [hx0, disp_d - hy0], [disp_w - hx0, disp_d - hy0]];
 glass_bot_y = (disp_d - glass_d) / 2 + glass_off[1];
 glass_top_y = glass_bot_y + glass_d;
-standoff_d = min(disp_standoff_d,
-                 2 * (glass_bot_y - hy0 - 0.3),
-                 2 * ((disp_d - hy0) - glass_top_y - 0.3));
+ledge_bot = glass_bot_y - glass_gap;             // support ledge widths (PCB strips
+ledge_top = disp_d - glass_top_y - glass_gap;    // below / above the glass)
 
 assert(t >= 0 && t <= 40, "face_angle should be between 90 and 130");
-assert(standoff_d > disp_screw_d + 1, "glass_off leaves too little board for the screw posts");
+assert(min(ledge_bot, ledge_top) > 1.5, "glass_off leaves too little board for the support ledges");
 assert(D_top > 5, "top of the case would be too shallow - increase cable_gap");
+assert(!clips || (clip_y - clip_w/2 > clip_h * tan(t) + 0.5 && clip_y + clip_w/2 < y_pf - 0.5),
+       "snap clips don't fit in front of the Pi - reduce clip_w / clip_h or increase cable_gap");
 
 echo(str("Outer size: ", IL + 2*wall, " wide x ", D_bot + 2*wall, " deep x ",
          floor_t + IH + wall, " high (mm)"));
@@ -190,10 +201,15 @@ module display_adds() {
             translate([dcx - 6, s_c - 50, -1]) cube([12, 100, frame_h + 1]);
             translate([dcx - 60, s_c - 6, -1]) cube([120, 12, frame_h + 1]);
         }
-    // screw posts, the glass rests against the wall between them
-    for (h = disp_holes)
-        translate([dx0 + h[0], dy0 + h[1], -glass_h])
-            cylinder(d = standoff_d, h = glass_h + eps);
+    // support ledges on the bare PCB strips below and above the glass,
+    // the glass rests against the wall between them
+    translate([0, 0, -glass_h])
+        difference() {
+            for (r = [[s_c - fd/2, dy0 + ledge_bot], [dy0 + disp_d - ledge_top, s_c + fd/2]])
+                translate([dcx - fw/2 - eps, r[0] - eps, 0])
+                    cube([fw + 2*eps, r[1] - r[0] + 2*eps, glass_h + eps]);
+            translate([dcx - 6, s_c - 50, -1]) cube([12, 100, glass_h + 3]);
+        }
 }
 
 module display_cuts() {
@@ -201,14 +217,40 @@ module display_cuts() {
     ad = active_d + 2*window_margin;
     acx = dcx + glass_off[0] + active_off[0];
     acy = s_c + glass_off[1] + active_off[1];
-    for (h = disp_holes)
-        translate([dx0 + h[0], dy0 + h[1], -glass_h - 1])
-            cylinder(d = disp_screw_d, h = glass_h + wall - 0.6 + 1);
     // chamfered viewing window
     hull() {
         translate([acx - aw/2, acy - ad/2, -eps]) cube([aw, ad, eps]);
         translate([acx - aw/2 - wall, acy - ad/2 - wall, wall]) cube([aw + 2*wall, ad + 2*wall, eps]);
     }
+}
+
+// ---------------- snap clips (world coordinates) ----------------
+// mirror the left side to the right side
+module both_sides() {
+    children();
+    translate([IL, 0, 0]) mirror([1, 0, 0]) children();
+}
+
+// extrude a 2D (x,z) profile along y
+module yextrude(y0, len) {
+    multmatrix([[1, 0, 0, 0], [0, 0, 1, y0], [0, 1, 0, 0]]) linear_extrude(len) children();
+}
+
+module clip_arm() {   // left side, on the plate
+    translate([fit, clip_y - clip_w/2, -eps]) cube([clip_t, clip_w, clip_h + eps]);
+    // hook: steep catch below, gentle lead-in above
+    yextrude(clip_y - clip_w/2, clip_w)
+        polygon([[fit + clip_t/2, nub_z0], [fit, nub_z0], [fit - clip_nub, nub_z0 + 1],
+                 [fit - clip_nub, nub_z0 + 1.5], [fit, clip_h], [fit + clip_t/2, clip_h]]);
+}
+
+module clip_gap() {   // left side, frees the clip from the lip
+    translate([fit - 1, clip_y - clip_w/2 - 0.6, -eps]) cube([lip_t + 2, clip_w + 1.2, lip_h + 1]);
+}
+
+module clip_groove() {   // left side, in the body wall
+    translate([-clip_nub - 0.2, clip_y - clip_w/2 - 0.5, nub_z0 - 0.3])
+        cube([clip_nub + 0.2 + eps, clip_w + 1, clip_h - nub_z0 + 0.6]);
 }
 
 // ---------------- port cutouts (world coordinates) ----------------
@@ -244,6 +286,7 @@ module body() {
         }
         face_frame() display_cuts();
         port_cuts();
+        if (clips) both_sides() clip_groove();
     }
 }
 
@@ -272,7 +315,9 @@ module plate() {
                 xextrude(fit + lip_t, IL - 2*fit - 2*lip_t)
                     polygon([[fit + lip_t - tan(t), -1], [fit + lip_t + (lip_h + 1)*tan(t), lip_h + 1],
                              [D_bot - fit - lip_t, lip_h + 1], [D_bot - fit - lip_t, -1]]);
+                if (clips) both_sides() clip_gap();
             }
+            if (clips) both_sides() clip_arm();
             for (h = pi_holes)
                 translate([pw(h)[0], pw(h)[1], -eps])
                     cylinder(d = pi_standoff_d, h = pi_standoff_h + eps);

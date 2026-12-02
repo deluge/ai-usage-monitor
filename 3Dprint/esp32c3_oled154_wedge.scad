@@ -85,10 +85,7 @@ active_top  = 2.5;    // visible area distance from the top glass edge
 active_off = [active_left + active_w/2 - glass_w/2,
               glass_d/2 - active_top - active_d/2];
 window_margin = 0.0;  // extra window size around the visible area
-// Display mounting holes: centre-to-centre spacing, centred on the board
-disp_hole_spacing = [37.5, 33.1];   // left-right, top-bottom
-disp_standoff_d = 4.0;     // shrunk automatically if it would touch the glass
-disp_screw_d    = 1.7;     // pilot for M2 self-tapping screws
+glass_gap = 0.3;           // gap between the glass edge and the support ledges
 disp_fit = 0.3;            // gap around display PCB in the locating frame
 frame_t  = 1.2;            // locating frame wall
 
@@ -133,15 +130,10 @@ dcx = IL / 2;                                    // display centre (x)
 dx0 = dcx - disp_w / 2;                          // display PCB corner (face coords)
 dy0 = s_c - disp_d / 2;
 
-hx0 = (disp_w - disp_hole_spacing[0]) / 2;
-hy0 = (disp_d - disp_hole_spacing[1]) / 2;
-disp_holes = [[hx0, hy0], [disp_w - hx0, hy0],
-              [hx0, disp_d - hy0], [disp_w - hx0, disp_d - hy0]];
 glass_bot_y = (disp_d - glass_d) / 2 + glass_off[1];
 glass_top_y = glass_bot_y + glass_d;
-standoff_d = min(disp_standoff_d,
-                 2 * (glass_bot_y - hy0 - 0.3),
-                 2 * ((disp_d - hy0) - glass_top_y - 0.3));
+ledge_bot = glass_bot_y - glass_gap;             // support ledge widths (PCB strips
+ledge_top = disp_d - glass_top_y - glass_gap;    // below / above the glass)
 
 // End of the display plugs (they point back and down, perpendicular to the face)
 hdr_s = dy0 + disp_d - disp_hdr_y;
@@ -149,7 +141,7 @@ hdr_d = frame_h + disp_plug_h;
 hdr_end = [hdr_s * sin(t) + hdr_d * cos(t), hdr_s * cos(t) - hdr_d * sin(t)];   // [y, z]
 
 assert(t >= 0 && t <= 40, "face_angle should be between 90 and 130");
-assert(standoff_d > disp_screw_d + 1, "glass_off leaves too little board for the screw posts");
+assert(min(ledge_bot, ledge_top) > 1.5, "glass_off leaves too little board for the support ledges");
 assert(D_top > 5, "top of the case would be too shallow - increase cable_gap");
 assert(hdr_end[0] < D_bot - 1, "display plugs hit the back wall - increase cable_gap");
 
@@ -209,10 +201,15 @@ module display_adds() {
             translate([dcx - 6, s_c - 50, -1]) cube([12, 100, frame_h + 1]);
             translate([dcx - 60, s_c - 6, -1]) cube([120, 12, frame_h + 1]);
         }
-    // screw posts, the glass rests against the wall between them
-    for (h = disp_holes)
-        translate([dx0 + h[0], dy0 + h[1], -glass_h])
-            cylinder(d = standoff_d, h = glass_h + eps);
+    // support ledges on the bare PCB strips below and above the glass,
+    // the glass rests against the wall between them
+    translate([0, 0, -glass_h])
+        difference() {
+            for (r = [[s_c - fd/2, dy0 + ledge_bot], [dy0 + disp_d - ledge_top, s_c + fd/2]])
+                translate([dcx - fw/2 - eps, r[0] - eps, 0])
+                    cube([fw + 2*eps, r[1] - r[0] + 2*eps, glass_h + eps]);
+            translate([dcx - 6, s_c - 50, -1]) cube([12, 100, glass_h + 3]);
+        }
 }
 
 module display_cuts() {
@@ -220,9 +217,6 @@ module display_cuts() {
     ad = active_d + 2*window_margin;
     acx = dcx + glass_off[0] + active_off[0];
     acy = s_c + glass_off[1] + active_off[1];
-    for (h = disp_holes)
-        translate([dx0 + h[0], dy0 + h[1], -glass_h - 1])
-            cylinder(d = disp_screw_d, h = glass_h + wall - 0.6 + 1);
     // chamfered viewing window
     hull() {
         translate([acx - aw/2, acy - ad/2, -eps]) cube([aw, ad, eps]);
