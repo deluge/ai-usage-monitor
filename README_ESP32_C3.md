@@ -20,6 +20,8 @@ For the case (optional):
 
 The [`3Dprint`](3Dprint/) folder contains a 3D-printable desk case for the ESP32 (`esp32c3_oled154_wedge.scad` / `.stl`). The display leans back 35°, the ESP32 lies flat on the bottom plate behind it, with its USB-C port in the back wall. With the default settings it is about 52 × 51 × 46 mm (W × D × H); the depth comes from the Dupont plugs on the pin headers, which stand about 17 mm tall.
 
+<img src="docs/cases/esp32_c3/desk.jpg" alt="The printed case on a desk, the display showing current and weekly usage" width="600">
+
 ![ESP32 case body with USB-C opening and display window, bottom plate with ESP32 holder and snap clips](docs/cases/esp32_c3/case1.png)
 
 ![Inside of the ESP32 case body: display mount with support ledges, USB-C opening in the back wall; bottom plate with ESP32 holder](docs/cases/esp32_c3/case2.png)
