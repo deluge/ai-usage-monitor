@@ -8,6 +8,7 @@ from luma.oled import device as luma_device
 
 import testing.fakes.micropython  # first: puts the fake MicroPython modules in place
 import testing.fakes.project  # first: the default settings, not your settings.py
+from desktop.emulator import OledM1547pEmulator
 from display_usage import api as api_module
 from display_usage import dejavu_sans_11
 from display_usage import monitor as monitor_module
@@ -147,3 +148,13 @@ def pizerow_hardware(monkeypatch):
 @pytest.fixture
 def pizerow_oled(pizerow_hardware):
     return OledM1547pPizeroW()
+
+
+@pytest.fixture
+def shown_frames():
+    return []
+
+
+@pytest.fixture
+def emulator(shown_frames):
+    return OledM1547pEmulator(on_show=shown_frames.append)

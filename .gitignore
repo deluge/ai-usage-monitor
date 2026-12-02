@@ -28,5 +28,6 @@ htmlcov/
 # Never commit your Claude login #
 ##################################
 credentials.json
+credentials_desktop.json
 .credentials.json
 *.tmp

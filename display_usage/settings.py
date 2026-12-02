@@ -51,6 +51,12 @@ PI_CONTROLLERS = ("ssd1306", "ssd1309")
 FONT_DIRECTORY = "/usr/share/fonts/truetype/dejavu/"
 
 API_CREDENTIALS_FILE = "credentials.json"
+# The macOS desktop app's own login, so it doesn't refresh the board's token away.
+DESKTOP_CREDENTIALS_FILE = "credentials_desktop.json"
+# Where the Claude Code hooks (make mac-hooks) keep the state of each session, and after how
+# many seconds without a hook event a thinking session counts as done (Esc sends no event).
+DESKTOP_SESSIONS_DIRECTORY = "~/.cache/ai-usage-monitor/sessions"
+DESKTOP_THINKING_TIMEOUT = 600
 API_TIMEOUT = 20  # seconds
 API_ERROR_RETRY_DELAY = 60
 

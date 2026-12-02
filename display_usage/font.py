@@ -1,4 +1,7 @@
-import framebuf
+try:
+    import framebuf
+except ImportError:  # the desktop app decodes the glyphs itself (see desktop/emulator.py)
+    pass
 
 
 TYPE_CHECKING = False  # MicroPython has no typing module; mypy treats this as True
@@ -62,7 +65,7 @@ class BitmapFont:
     def textlength(self, text: str) -> int:
         return sum(self.advance(text, i) for i in range(len(text)))
 
-    def draw(self, device: framebuf.FrameBuffer, left: int, top: int, text: str) -> None:
+    def draw(self, device: "framebuf.FrameBuffer", left: int, top: int, text: str) -> None:
         """Draw the text with its top left corner at left, top (like PIL's draw.text)."""
         for i, char in enumerate(text):
             _, x_offset, y_offset, width, height, start = self.glyph(char)

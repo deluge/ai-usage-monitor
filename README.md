@@ -53,7 +53,7 @@ Both devices start with the same login; whoever refreshes the token first makes 
 
 ## Configuration
 
-Your own files live in the project folder and are never committed: `main.py`, `settings.py` and `credentials.json`.
+Your own files live in the project folder and are never committed: `main.py`, `settings.py` and `credentials.json` (and `credentials_desktop.json` for the [desktop app](#macos-desktop-app)).
 
 - **`main.py`** starts the display. Each board guide has the code to paste (step 7).
 - **`settings.py`** is required; it imports the defaults from [`display_usage/settings.py`](display_usage/settings.py) and changes what you need; each board guide shows it (step 6), and `display_usage/settings.py` has an example for each setting. Leave out what you don't change.
@@ -73,10 +73,13 @@ The `DISPLAY_*` and `WIFI_*` settings are listed in the board guides. General se
 | `TIMEZONE_DST` | `None` | Summer time rule: `"eu"`, `"us"` or `None` |
 | `API_CREDENTIALS_FILE` | `"credentials.json"` | Where the login is stored |
 | `API_TIMEOUT` | `20` | Seconds to wait for an API response |
+| `DESKTOP_CREDENTIALS_FILE` | `"credentials_desktop.json"` | Where the [macOS desktop app](#macos-desktop-app) stores its own login |
+| `DESKTOP_SESSIONS_DIRECTORY` | `"~/.cache/ai-usage-monitor/sessions"` | Where the hooks of the desktop app's session dot keep each session's state |
+| `DESKTOP_THINKING_TIMEOUT` | `600` | Seconds without a hook event after which a working session counts as done |
 | `MONITOR_API_REQUEST_INTERVAL` | `120` | Seconds between API requests (don't go too low) |
 | `MONITOR_DISPLAY_REFRESH_INTERVAL` | `30` | Seconds between redraws (updates the countdown) |
 
-A misspelled `WIFI_`, `TIMEZONE_`, `DISPLAY_`, `API_` or `MONITOR_` setting, or a `DISPLAY_` setting your display doesn't use, stops the start with a message in the log.
+A misspelled `WIFI_`, `TIMEZONE_`, `DISPLAY_`, `API_`, `MONITOR_` or `DESKTOP_` setting, or a `DISPLAY_` setting your display doesn't use, stops the start with a message in the log.
 
 ### Fixed values
 
@@ -92,6 +95,14 @@ Retry delays and a few other values can be changed in `settings.py` too, e.g. `S
 | `NETWORK_ERROR_RETRY_DELAY` | `15` | Seconds to wait after a network error |
 | `FRAME_DELAY` | `0.5` | Seconds per frame of the loading animation |
 | `STALE_AFTER` | `600` | Seconds until the display says how old the usage is |
+
+## macOS desktop app
+
+No board at hand? The desktop app shows the same screens on your Mac: at the start you choose the display to emulate (for now the 1.54" OLED), then it shows your usage on it, pixel for pixel like the board. It needs [uv](https://docs.astral.sh/uv/) and `settings.py` in the project folder (for the app alone, the `from display_usage.settings import *` line is enough; the `WIFI_*` and `DISPLAY_*` settings of a board are ignored).
+
+1. Save your login as described in [Get your Claude login credentials](#get-your-claude-login-credentials), but as **`credentials_desktop.json`** (with `expiresAt` set to `0`). The app keeps its own copy, so it never refreshes the board's or Claude Code's login away; afterwards run `/login` once in Claude Code. Another file name can be set with `DESKTOP_CREDENTIALS_FILE`.
+2. Start it with `make mac`, or run `make mac-app` once and open `dist/AI Usage Monitor.app` (double-click or drag it to the Dock). The app starts the code from this project folder, so keep the folder where it is; `make clean` removes the app.
+3. Optional: run `make mac-hooks` once for the **session dot** after the current reset time: it blinks red while a Claude Code session on your Mac is working and is green when all are done. It adds hooks to `~/.claude/settings.json` (your other settings stay; running it again replaces them, e.g. after moving the project folder) and needs `settings.py` in this folder. A session interrupted with Esc turns green after `DESKTOP_THINKING_TIMEOUT` (10 min).
 
 ## Troubleshooting
 
@@ -123,6 +134,8 @@ make check        # formatting, lint and types (as in CI)
 make tests        # tests, no board needed (ARGS="-k monitor" passes options to pytest)
 make coverage     # tests with coverage, fails below 100%
 make esp32        # check that the code compiles for MicroPython
+make mac          # start the macOS desktop app
+make mac-hooks    # Claude Code hooks for the desktop app's session dot
 ```
 
 The code has to run on Python 3 and MicroPython alike. [`CLAUDE.md`](CLAUDE.md) describes the structure and the coding rules.
