@@ -1,55 +1,29 @@
-import os
-
 import pytest
 from freezegun import freeze_time
 
 from display_usage import monitor as monitor_module
 from display_usage.api import TOKEN_URLS, USAGE_URL, ClaudeApi
-from display_usage.display import BaseDisplay
-from display_usage.errors import CredentialsMissing, SettingsError, WifiError
+from display_usage.errors import CredentialsMissing, WifiError
 from display_usage.monitor import UsageMonitor
-from display_usage.settings import (
-    API_ERROR_RETRY_DELAY,
-    AUTH_RETRY_DELAYS,
-    NETWORK_ERROR_RETRY_DELAY,
-    NO_CREDENTIALS_RETRY_DELAY,
-    RATE_LIMIT_MAX_DELAY,
-    STALE_AFTER,
-    WIFI_ERROR_RETRY_DELAY,
-    WIFI_WAIT_DELAY,
-)
-from display_usage.utils import Timezone, project_dir
 from testing.fakes.api import FakeApi, FakeWifi, http_error
 from testing.fakes.data import NOW, USAGE
-from testing.fakes.project import PROJECT_SETTINGS as settings
+
+
+# The defaults of UsageMonitor's arguments.
+API_ERROR_RETRY_DELAY = 60
+AUTH_RETRY_DELAYS = (10, 30, 120, 600)
+NETWORK_ERROR_RETRY_DELAY = 15
+NO_CREDENTIALS_RETRY_DELAY = 30
+RATE_LIMIT_MAX_DELAY = 900
+STALE_AFTER = 600
 
 
 class StopLoop(Exception):
     pass
 
 
-class RecordingDisplay(BaseDisplay):
-    SETTINGS = ("contrast", "flip")
-
-    def __init__(self, timezone=None, contrast=200, flip=False):
-        super().__init__(timezone)
-        self.contrast = contrast
-        self.flip = flip
-
-
-class RecordingWifi:
-    def __init__(self, ssid, password, hostname="usage-monitor", tx_power=None):
-        self.ssid = ssid
-        self.password = password
-        self.hostname = hostname
-        self.tx_power = tx_power
-
-    def connect(self):
-        return True
-
-
 def make_monitor(display, *results, wifi=None):
-    return UsageMonitor(FakeApi(*results), display, wifi=wifi)
+    return UsageMonitor(display, wifi=wifi, api=FakeApi(*results))
 
 
 def state(monitor):
@@ -176,9 +150,8 @@ class TestMissingCredentials:
         assert monitor.fatal is True
 
     def test_message_names_the_folder(self, display):
-        monitor = UsageMonitor(
-            FakeApi(CredentialsMissing(), credentials_file="~/login/credentials.json"), display
-        )
+        api = FakeApi(CredentialsMissing(), credentials_file="~/login/credentials.json")
+        monitor = UsageMonitor(display, api=api)
 
         monitor.fetch_once()
 
@@ -189,7 +162,7 @@ class TestWifi:
     def test_waits_until_connected(self, display):
         monitor = make_monitor(display, USAGE, wifi=FakeWifi(False, True))
 
-        assert monitor.fetch_once() == WIFI_WAIT_DELAY
+        assert monitor.fetch_once() == FakeWifi.wait_delay
         assert monitor.usage is None
         assert monitor.fetch_once() == monitor.api_request_interval
         assert monitor.usage == USAGE
@@ -197,7 +170,7 @@ class TestWifi:
     def test_error_message_is_shown(self, display):
         monitor = make_monitor(display, wifi=FakeWifi(WifiError("Wrong password")))
 
-        assert monitor.fetch_once() == WIFI_ERROR_RETRY_DELAY
+        assert monitor.fetch_once() == FakeWifi.error_retry_delay
         assert monitor.error == ("Wi-Fi error", "Home", "Wrong password")
         assert monitor.fatal is True
 
@@ -304,7 +277,7 @@ class TestRun:
 
         sleeps = self.run(monitor, monkeypatch, frames=10)
 
-        # Wi-Fi is checked every WIFI_WAIT_DELAY (2 frames) and connects on the 5th check.
+        # Wi-Fi is checked every wait_delay (2 frames) and connects on the 5th check.
         assert display.calls == [
             *[("loading", dots) for dots in (1, 2, 3, 1, 2, 3, 1, 2)],
             ("usage", USAGE),
@@ -329,122 +302,32 @@ class TestRun:
         assert display.calls == [("message", ("API error", "HTTP 500", ""))]
 
 
-class TestCreate:
-    def test_unchanged_settings_build_every_part(self, monkeypatch, tmp_path):
-        monkeypatch.chdir(tmp_path)
+class TestInit:
+    def test_without_api_the_monitor_uses_claude_api(self, display):
+        monitor = UsageMonitor(display)
 
-        monitor = UsageMonitor.create(RecordingDisplay)
-
-        api = monitor.api
-        assert isinstance(api, ClaudeApi)
-        assert (api.credentials_file, api.timeout) == ("credentials.json", 20)
-        assert monitor.wifi is None
-        assert isinstance(monitor.oled, RecordingDisplay)
-        assert (monitor.oled.contrast, monitor.oled.flip) == (200, False)
-        assert monitor.oled.timezone.utc_offset is None
+        assert isinstance(monitor.api, ClaudeApi)
+        assert (monitor.api.credentials_file, monitor.api.timeout) == ("credentials.json", 20)
+        assert (monitor.oled, monitor.wifi) == (display, None)
         assert (monitor.api_request_interval, monitor.display_refresh_interval) == (120, 30)
 
-    def test_pi_changes_to_the_project_folder(self, monkeypatch, tmp_path):
-        monkeypatch.chdir(tmp_path)
 
-        UsageMonitor.create(RecordingDisplay)
-
-        assert os.getcwd() == project_dir()
-
-    def test_esp32_stays_in_its_folder(self, monkeypatch, on_micropython, tmp_path):
-        monkeypatch.setattr(settings, "WIFI_SSID", "Home")
-        monkeypatch.chdir(tmp_path)
-
-        UsageMonitor.create(RecordingDisplay, RecordingWifi)
-
-        assert os.getcwd() == str(tmp_path)
-
-    def test_every_setting_is_passed_to_its_class(self, monkeypatch, tmp_path):
-        for name, value in [
-            ("WIFI_SSID", "Home"),
-            ("WIFI_PASSWORD", "secret"),
-            ("WIFI_HOSTNAME", "claude"),
-            ("WIFI_TX_POWER", 8.5),
-            ("TIMEZONE_UTC_OFFSET", 1),
-            ("TIMEZONE_DST", "eu"),
-            ("DISPLAY_CONTRAST", 50),
-            ("DISPLAY_FLIP", True),
-            ("API_CREDENTIALS_FILE", "/tmp/login.json"),
-            ("API_TIMEOUT", 5),
-            ("MONITOR_API_REQUEST_INTERVAL", 300),
-            ("MONITOR_DISPLAY_REFRESH_INTERVAL", 10),
-        ]:
-            monkeypatch.setattr(settings, name, value)
-        monkeypatch.chdir(tmp_path)
-
-        monitor = UsageMonitor.create(RecordingDisplay, RecordingWifi)
-
-        wifi, display, api = monitor.wifi, monitor.oled, monitor.api
-        assert isinstance(wifi, RecordingWifi)
-        assert isinstance(display, RecordingDisplay)
-        assert isinstance(api, ClaudeApi)
-        assert (wifi.ssid, wifi.password, wifi.hostname, wifi.tx_power) == (
-            "Home",
-            "secret",
-            "claude",
-            8.5,
-        )
-        assert isinstance(display.timezone, Timezone)
-        assert (display.timezone.utc_offset, display.timezone.dst) == (3600, "eu")
-        assert (display.contrast, display.flip) == (50, True)
-        assert (api.credentials_file, api.timeout) == ("/tmp/login.json", 5)
-        assert (monitor.api_request_interval, monitor.display_refresh_interval) == (300, 10)
-
-    def test_wifi_board_needs_wifi_setting(self, monkeypatch, tmp_path):
-        monkeypatch.chdir(tmp_path)
-
-        with pytest.raises(SettingsError, match="settings.py needs WIFI_SSID"):
-            UsageMonitor.create(RecordingDisplay, RecordingWifi)
-
-    def test_board_without_wifi_rejects_wifi_settings(self, monkeypatch, tmp_path):
-        monkeypatch.setattr(settings, "WIFI_SSID", "Home")
-        monkeypatch.chdir(tmp_path)
-
-        with pytest.raises(SettingsError, match="doesn't use the Wi-Fi settings"):
-            UsageMonitor.create(RecordingDisplay)
-
-    @pytest.mark.parametrize(
-        "name",
-        ["WIFI_PASWORD", "TIMEZONE_OFFSET", "API_TIME_OUT", "MONITOR_X"],
-    )
-    def test_unknown_setting_raises_settings_error(self, monkeypatch, name):
-        monkeypatch.setattr(settings, name, 1, raising=False)
-
-        with pytest.raises(SettingsError, match=f"Unknown setting {name} in settings.py"):
-            UsageMonitor.create(RecordingDisplay)
-
-    @pytest.mark.parametrize("name", ["DISPLAY_ROTATE", "DISPLAY_FLIPP"])
-    def test_display_setting_the_board_doesnt_use_raises_settings_error(
-        self, monkeypatch, name
-    ):
-        monkeypatch.setattr(settings, name, 2, raising=False)
-
-        with pytest.raises(SettingsError, match=f"{name} isn't used by RecordingDisplay"):
-            UsageMonitor.create(RecordingDisplay)
-
-    def test_invalid_value_raises_value_error(self, monkeypatch, tmp_path):
-        monkeypatch.setattr(settings, "TIMEZONE_DST", "asia")
-        monkeypatch.chdir(tmp_path)
-
-        with pytest.raises(ValueError, match="dst must be"):
-            UsageMonitor.create(RecordingDisplay)
-
-
-class TestOverriddenSettings:
-    def test_retry_delay_is_used(self, monkeypatch, display):
-        monkeypatch.setattr(settings, "API_ERROR_RETRY_DELAY", 5)
-        monitor = make_monitor(display, http_error(USAGE_URL, 500))
+class TestArguments:
+    def test_retry_delay_is_used(self, display):
+        api = FakeApi(http_error(USAGE_URL, 500))
+        monitor = UsageMonitor(display, api=api, api_error_retry_delay=5)
 
         assert monitor.fetch_once() == 5
 
-    def test_stale_after_is_used(self, monkeypatch, display):
-        monkeypatch.setattr(settings, "STALE_AFTER", 2000)
-        monitor = make_monitor(display, USAGE, OSError("down"))
+    def test_auth_retry_delays_are_used(self, display):
+        api = FakeApi(*[http_error(USAGE_URL, 401) for _ in range(3)])
+        monitor = UsageMonitor(display, api=api, auth_retry_delays=(1, 2))
+
+        assert [monitor.fetch_once() for _ in range(3)] == [1, 2, 2]
+
+    def test_stale_after_is_used(self, display):
+        api = FakeApi(USAGE, OSError("down"))
+        monitor = UsageMonitor(display, api=api, stale_after=2000)
         with freeze_time("2026-11-24 12:00:00") as frozen:
             monitor.fetch_once()
             frozen.tick(1000)

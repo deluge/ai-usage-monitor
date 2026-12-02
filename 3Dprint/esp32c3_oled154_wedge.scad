@@ -1,8 +1,7 @@
 // =====================================================================
 //  ESP32-C3 Super Mini + 1.54" 7-pin SPI OLED (SSD1309) desk case, wedge
 //
-//  Same design as the Pi Zero case (pizero_oled154_case.scad), sized for
-//  the ESP32-C3 Super Mini: the display sits in the slanted front face,
+//  Sized for the ESP32-C3 Super Mini: the display sits in the slanted front face,
 //  which leans back like a monitor (face_angle = angle between table and
 //  screen). The ESP32 lies flat on the bottom plate behind the display,
 //  USB-C port through the back wall. Wired with Dupont jumper wires on

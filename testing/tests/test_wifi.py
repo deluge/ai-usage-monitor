@@ -1,7 +1,7 @@
 import pytest
 
 from display_usage.errors import WifiError
-from display_usage.wifi import CLOCK_SYNC_INTERVAL
+from display_usage.wifi import CLOCK_SYNC_INTERVAL, Wifi
 
 
 class TestInit:
@@ -15,6 +15,12 @@ class TestInit:
     def test_options_set_hostname_and_tx_power(self, tuned_wifi, micropython_network):
         assert micropython_network.hostnames == ["claude"]
         assert tuned_wifi.wlan.settings == {"txpower": 8.5}
+
+    def test_delays_default_and_can_be_changed(self, wifi, micropython_network):
+        tuned = Wifi("Home", "secret", error_retry_delay=60, wait_delay=2)
+
+        assert (wifi.error_retry_delay, wifi.wait_delay) == (15, 1)
+        assert (tuned.error_retry_delay, tuned.wait_delay) == (60, 2)
 
 
 class TestConnect:

@@ -1,4 +1,3 @@
-import os
 import sys
 import time
 
@@ -18,11 +17,6 @@ try:
 except ImportError:  # MicroPython has no os.path and no home folder
     expanduser = None  # type: ignore[assignment]
 
-try:
-    from PIL import ImageFont
-except ImportError:  # not on the Raspberry Pi
-    pass
-
 
 TYPE_CHECKING = False  # MicroPython has no typing module; mypy treats this as True
 if TYPE_CHECKING:
@@ -31,10 +25,7 @@ if TYPE_CHECKING:
 
     from json_types import Window
 
-    Font = ImageFont.FreeTypeFont | ImageFont.ImageFont
 
-
-MICROPYTHON = sys.implementation.name == "micropython"
 WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 # Some MicroPython ports count seconds from 2000 instead of 1970.
 EPOCH_OFFSET = 0 if time.gmtime(0)[0] == 1970 else 946_684_800
@@ -44,29 +35,11 @@ def log(message: str) -> None:
     print(message, file=sys.stderr)
 
 
-def project_dir() -> str:
-    """The folder that holds pyproject.toml, main.py, settings.py and credentials.json (Pi)."""
-    return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-
-
 def expand_user(path: str) -> str:
-    """Expand ~ to the home folder (Pi); the path stays as it is on MicroPython."""
+    """Expand ~ to the home folder (CPython); the path stays as it is on MicroPython."""
     if expanduser is None:
         return path
     return expanduser(path)
-
-
-def load_font(
-    size: int,
-    directory: str,
-    names: tuple[str, ...] = ("DejaVuSans.ttf", "DejaVuSans-Bold.ttf"),
-) -> "Font":
-    """The first of the TrueType fonts found in directory (Pi), else PIL's built-in font."""
-    for name in names:
-        path = directory + name
-        if os.path.exists(path):
-            return ImageFont.truetype(path, size)
-    return ImageFont.load_default()
 
 
 def ssd1309_spi_class(driver: "ModuleType", init_sequence: "tuple[int, ...]") -> "Any":
@@ -180,7 +153,7 @@ class Timezone:
     """
     Converts UTC seconds to local time.
 
-    Without a utc_offset it uses the system's timezone, which is right on the Pi.
+    Without a utc_offset it uses the system's timezone (CPython).
     The ESP32 has no timezone database (its system time is UTC), so set utc_offset
     and the summer time rule there.
     """

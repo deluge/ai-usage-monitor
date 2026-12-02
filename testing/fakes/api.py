@@ -82,6 +82,8 @@ class FakeWifi:
     """Replacement for wifi.Wifi: connect() returns or raises the given results."""
 
     ssid = "Home"
+    error_retry_delay = 20
+    wait_delay = 1
 
     def __init__(self, *results):
         self.results = list(results)

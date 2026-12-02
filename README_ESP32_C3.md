@@ -1,6 +1,6 @@
 # AI Usage Monitor on an ESP32-C3 Super Mini
 
-This guide covers the ESP32-C3 specific steps. General topics (the display, the credentials, sharing the login, general settings) are in the main [README](README.md).
+This guide covers the ESP32-C3 specific steps. General topics (the display, the credentials, sharing the login) are in the main [README](README.md).
 
 The ESP32 runs [MicroPython](https://micropython.org/) with the code in [`display_usage/`](display_usage/). Its display driver is `OledM1547pEsp32` in [`display_usage/display.py`](display_usage/display.py), the Wi-Fi connection is in [`display_usage/wifi.py`](display_usage/wifi.py), and the font (DejaVu Sans) comes as pre-rendered bitmaps.
 
@@ -38,7 +38,7 @@ OpenSCAD prints the resulting size in its console.
 
 ## Good to know
 
-- **Time:** The clock is set from the internet (NTP) and the timezone is set in your `settings.py` (see [`TIMEZONE_UTC_OFFSET`](README.md#configuration)).
+- **Time:** The clock is set from the internet (NTP) and the timezone is set in your `main.py` (see [Configuration](#configuration)).
 - **Security:** MicroPython's `requests` doesn't verify TLS certificates. Someone who controls your network could intercept the connection and read your Claude login. Only use the ESP32 on a network you trust. The credentials are also stored unencrypted in the ESP32's flash, so anyone who can plug into its USB port can read them.
 
 ## Setup
@@ -79,7 +79,7 @@ The Super Mini has two rows of pins. With the USB-C port at the top and the chip
 
 ![Wiring diagram: OLED pins to the ESP32-C3 Super Mini](docs/wiring_esp32_c3.svg)
 
-VCC goes to `5V`: the 1.54" display modules have their own voltage regulator (a small 3-pin chip on the back, often labeled `662K`) and accept 3.3–5 V. Only if your module has no regulator, use `3V3` instead. The data pins work with the ESP32's 3.3 V signals either way. GPIO6, 7 and 10 are the C3's native SPI pins. GPIO2, 8 and 9 stay free on purpose: they decide how the chip boots, GPIO8 drives the onboard LED and GPIO9 is the BOOT button. The pin order on the display and on the board can differ between sellers, so go by the labels printed on your boards. If you use other pins, set them in your settings (see [Configuration](#configuration)).
+VCC goes to `5V`: the 1.54" display modules have their own voltage regulator (a small 3-pin chip on the back, often labeled `662K`) and accept 3.3–5 V. Only if your module has no regulator, use `3V3` instead. The data pins work with the ESP32's 3.3 V signals either way. GPIO6, 7 and 10 are the C3's native SPI pins. GPIO2, 8 and 9 stay free on purpose: they decide how the chip boots, GPIO8 drives the onboard LED and GPIO9 is the BOOT button. The pin order on the display and on the board can differ between sellers, so go by the labels printed on your boards. If you use other pins, pass them in your `main.py` (see [Configuration](#configuration)).
 
 ### 3. Get the code
 
@@ -99,33 +99,11 @@ nano credentials.json
 chmod 600 credentials.json
 ```
 
-Paste the credentials and change the value after `"expiresAt":` to `0`. The file is listed in `.gitignore`, so it never ends up in Git. Step 8 copies it to the board.
+Paste the credentials and change the value after `"expiresAt":` to `0`. The file is listed in `.gitignore`, so it never ends up in Git. Step 7 copies it to the board.
 
-### 6. Create your settings
+### 6. Create main.py
 
-Your settings live in `settings.py` in the project folder, next to `credentials.json` (also listed in `.gitignore`). It imports the defaults from [`display_usage/settings.py`](display_usage/settings.py), which also has an example for each setting, and overrides what you need:
-
-```bash
-nano settings.py
-```
-
-```python
-from display_usage.settings import *  # noqa: F403
-
-
-WIFI_SSID = "my-wifi-name"
-WIFI_PASSWORD = "my-wifi-password"
-TIMEZONE_UTC_OFFSET = 1
-TIMEZONE_DST = "eu"
-DISPLAY_FLIP = False
-# STALE_AFTER = 900
-```
-
-Enter your Wi-Fi name and password and set your timezone (the example is Central Europe). The ESP32-C3 only supports 2.4 GHz Wi-Fi. All other settings and their defaults are listed under [Configuration](#configuration).
-
-### 7. Create main.py
-
-MicroPython runs `main.py` whenever the board gets power. Create it in the project folder (also listed in `.gitignore`):
+MicroPython runs `main.py` whenever the board gets power. Create it in the project folder (also listed in `.gitignore`, as it holds your Wi-Fi password):
 
 ```bash
 nano main.py
@@ -134,22 +112,24 @@ nano main.py
 ```python
 from display_usage.display import OledM1547pEsp32
 from display_usage.monitor import UsageMonitor
+from display_usage.utils import Timezone
 from display_usage.wifi import Wifi
 
 
-monitor = UsageMonitor.create(OledM1547pEsp32, Wifi)
-monitor.run()
+display = OledM1547pEsp32(timezone=Timezone(utc_offset=1, dst="eu"))
+wifi = Wifi(ssid="my-wifi-name", password="my-wifi-password")
+UsageMonitor(display, wifi).run()
 ```
 
-`UsageMonitor.create()` sets up the display and the Wi-Fi with your `settings.py`; `run()` keeps the display updated. Run `make esp32-update` after changing `main.py`.
+Enter your Wi-Fi name and password (the ESP32-C3 only supports 2.4 GHz Wi-Fi) and your timezone (the example is Central Europe). Everything else has a default; pass an argument to change it, e.g. `OledM1547pEsp32(..., flip=True)` (all arguments under [Configuration](#configuration)). `run()` keeps the display updated. Run `make esp32-update` after changing `main.py`.
 
-### 8. Install and start
+### 7. Install and start
 
 ```bash
 make esp32-install
 ```
 
-This compiles the code (`make esp32`), installs the OLED driver (`ssd1306`), copies the code and your `main.py`, `settings.py` (compiled to `settings.mpy`) and `credentials.json` to the board, and restarts it. From now on the board doesn't need your computer anymore. The `requests` and `ntptime` modules the code also needs are part of the MicroPython firmware.
+This compiles the code (`make esp32`), installs the OLED driver (`ssd1306`), copies the code and your `main.py` and `credentials.json` to the board, and restarts it. From now on the board doesn't need your computer anymore. The `requests` and `ntptime` modules the code also needs are part of the MicroPython firmware.
 
 The board gets compiled `.mpy` files, not the `.py` files: compiling them on the board takes memory that MicroPython never gives back, and then the encrypted connection to Claude fails with `Network error: 16`.
 
@@ -161,7 +141,7 @@ make esp32-log
 
 The log shows the Wi-Fi connection and the clock sync; after a few seconds the display shows your usage. If more than one board is connected, tell the commands which one to use, e.g. `make esp32-log MPREMOTE="mpremote connect /dev/cu.usbmodem1101"`.
 
-### 9. Log in again on your computer
+### 8. Log in again on your computer
 
 Follow [Log in again on your computer](README.md#log-in-again-on-your-computer) in the main README.
 
@@ -173,7 +153,7 @@ git pull
 make esp32-update
 ```
 
-This replaces the code and `main.py` on the board with the ones from your project folder and restarts it. It removes the old code first, so no outdated files stay on the board (MicroPython would load a leftover `.py` file instead of the new `.mpy`). Your settings and `credentials.json` on the board stay untouched.
+This replaces the code and `main.py` on the board with the ones from your project folder and restarts it. It removes the old code first, so no outdated files stay on the board (MicroPython would load a leftover `.py` file instead of the new `.mpy`). Your `credentials.json` on the board stays untouched.
 
 ### New credentials
 
@@ -187,39 +167,50 @@ and [log in again on your computer](README.md#log-in-again-on-your-computer).
 
 ## Configuration
 
-All settings are in your `settings.py` (step 6). Copy it to the board after a change (it is compiled to `settings.mpy` like the code):
+Your `main.py` (step 6) creates the display, the Wi-Fi and the monitor; pass these arguments to change their defaults, then run `make esp32-update`. A misspelled argument stops the start with a `TypeError` in the log (`make esp32-log`).
 
-```bash
-make esp32-settings
-```
+**`Wifi(...)`**
 
-`WIFI_SSID` and `WIFI_PASSWORD` are required. The `WIFI_*` and `DISPLAY_*` settings are below; `TIMEZONE_*`, `API_*`, `MONITOR_*` and the [fixed values](README.md#fixed-values) are in the main README. Leave out what you don't change. Set `TIMEZONE_UTC_OFFSET` and `TIMEZONE_DST`: the ESP32 has no timezone database, so without it the reset times are shown in UTC. A misspelled setting stops the start with a message in the log (`make esp32-log`).
-
-**Wi-Fi**
-
-| Setting | Default | Meaning |
+| Argument | Default | Meaning |
 |---|---|---|
-| `WIFI_SSID` | (required) | Name of your Wi-Fi (2.4 GHz) |
-| `WIFI_PASSWORD` | (required) | Wi-Fi password |
-| `WIFI_HOSTNAME` | `"usage-monitor"` | Name of the ESP32 in your network |
-| `WIFI_TX_POWER` | `None` | Wi-Fi transmit power in dBm; try `8.5` if the board doesn't connect (see [Troubleshooting](#troubleshooting)) |
+| `ssid` | (required) | Name of your Wi-Fi (2.4 GHz) |
+| `password` | (required) | Wi-Fi password |
+| `hostname` | `"usage-monitor"` | Name of the ESP32 in your network |
+| `tx_power` | `None` | Wi-Fi transmit power in dBm; try `8.5` if the board doesn't connect (see [Troubleshooting](#troubleshooting)) |
+| `error_retry_delay` | `15` | Seconds to wait after a Wi-Fi error |
+| `wait_delay` | `1` | Seconds between checks while connecting |
 
-**Display**
+**`OledM1547pEsp32(...)`**
 
-| Setting | Default | Meaning |
+| Argument | Default | Meaning |
 |---|---|---|
-| `DISPLAY_CONTRAST` | `200` | Display brightness (0–255) |
-| `DISPLAY_FLIP` | `False` | `True` turns the picture upside down |
-| `DISPLAY_GPIO_CLOCK` | `6` | GPIO of the SCL pin |
-| `DISPLAY_GPIO_DATA` | `7` | GPIO of the SDA pin |
-| `DISPLAY_GPIO_CHIP_SELECT` | `10` | GPIO of the CS pin |
-| `DISPLAY_GPIO_DATA_COMMAND` | `5` | GPIO of the DC pin |
-| `DISPLAY_GPIO_RESET` | `4` | GPIO of the RES pin |
-| `DISPLAY_SPI_BUS` | `1` | Hardware SPI bus |
-| `DISPLAY_BUS_SPEED_HZ` | `8000000` | SPI clock; lower it if the picture shows glitches |
-| `SSD1309_INIT` | SSD1309 sequence | Commands sent to the display controller at start (see `display_usage/settings.py`) |
+| `timezone` | UTC | `Timezone(utc_offset=1, dst="eu")`: standard (winter) offset from UTC in hours, e.g. `1`, `-5`, `5.5`, and the summer time rule `"eu"`, `"us"` or `None`. Set it: the ESP32 has no timezone database |
+| `contrast` | `200` | Display brightness (0–255) |
+| `flip` | `False` | `True` turns the picture upside down |
+| `gpio_clock` | `6` | GPIO of the SCL pin |
+| `gpio_data` | `7` | GPIO of the SDA pin |
+| `gpio_chip_select` | `10` | GPIO of the CS pin |
+| `gpio_data_command` | `5` | GPIO of the DC pin |
+| `gpio_reset` | `4` | GPIO of the RES pin |
+| `spi_bus` | `1` | Hardware SPI bus |
+| `bus_speed_hz` | `8000000` | SPI clock; lower it if the picture shows glitches |
+| `init_sequence` | `SSD1309_INIT` | Commands sent to the display controller at start (see `display_usage/display.py`) |
 
-Two more [fixed values](README.md#fixed-values) for the Wi-Fi (set them in `settings.py`): `WIFI_ERROR_RETRY_DELAY` (`15`, seconds to wait after a Wi-Fi error) and `WIFI_WAIT_DELAY` (`1`, seconds between checks while connecting).
+**`UsageMonitor(display, wifi, ...)`**
+
+| Argument | Default | Meaning |
+|---|---|---|
+| `api` | `ClaudeApi()` | The login: `ClaudeApi(credentials_file="credentials.json", timeout=20)` (seconds to wait for an answer) |
+| `api_request_interval` | `120` | Seconds between API requests (don't go too low) |
+| `display_refresh_interval` | `30` | Seconds between redraws (updates the countdown) |
+| `stale_after` | `600` | Seconds until the display says how old the usage is |
+| `frame_delay` | `0.5` | Seconds per frame of the loading animation |
+| `auth_retry_delays` | `(10, 30, 120, 600)` | Seconds to wait after the 1st, 2nd, ... failed login in a row |
+| `auth_failures_before_message` | `3` | Failed logins before the display shows `Check token` |
+| `api_error_retry_delay` | `60` | Seconds to wait after another API error |
+| `rate_limit_base_delay` / `rate_limit_max_delay` | `120` / `900` | Wait after a rate limit: doubles from the base up to the maximum |
+| `no_credentials_retry_delay` | `30` | Seconds to wait while `credentials.json` is missing |
+| `network_error_retry_delay` | `15` | Seconds to wait after a network error |
 
 To regenerate the bitmap fonts after changing the font sizes, download `DejaVuSans.ttf` and run `uv run --no-project --with pillow python -B -m tools.make_esp32_fonts /path/to/DejaVuSans.ttf` in the project folder.
 
@@ -229,17 +220,16 @@ See also the [common problems](README.md#troubleshooting) in the main README. To
 
 | Display / log | Likely cause | Fix |
 |---|---|---|
-| Stays black | Wiring, or the software isn't on the board | Recheck wiring and the VCC pin (`5V`); check that `mpremote ls` lists `main.py`, `settings.mpy`, `credentials.json`, `display_usage/` and `lib/ssd1306.mpy` |
+| Stays black | Wiring, or the software isn't on the board | Recheck wiring and the VCC pin (`5V`); check that `mpremote ls` lists `main.py`, `credentials.json`, `display_usage/` and `lib/ssd1306.mpy` |
 | `mpremote: no device found` | Board not detected over USB | Use a USB-C cable with data lines (many only charge) and plug it in directly, not through a hub |
-| `main.py is missing` when running `make` | Your `main.py` isn't in the project folder | Create it (step 7) |
-| `settings.py is missing` (from `make` or in the log) / `settings.py needs WIFI_SSID` | Settings missing or not on the board | Create `settings.py` (step 6) and run `make esp32-settings` |
-| `SettingsError: Unknown setting …` / `… isn't used by …` / `ValueError` / `SyntaxError` | Misspelled setting, a `DISPLAY_` setting this display doesn't use, an invalid value or a typo in `settings.py` | Fix `settings.py` (see [Configuration](#configuration)) and run `make esp32-settings` |
+| `main.py is missing` when running `make` | Your `main.py` isn't in the project folder | Create it (step 6) |
+| `TypeError` / `ValueError` / `SyntaxError` | Missing or invalid argument or a typo in `main.py` | Fix `main.py` and run `make esp32-update` |
 | `ImportError: no module named 'ssd1306'` | Driver missing | `mpremote mip install ssd1306` |
 | `No credentials` | File missing | Save `credentials.json` in the project folder (step 5) and run `make esp32-credentials` |
 | `HTTP 401` | Old credentials copied to the board | See [New credentials](#new-credentials) |
-| `Wi-Fi error` / `Wrong password` | Wrong `WIFI_PASSWORD` in `settings.py` | Fix it and run `make esp32-settings` |
-| `Wi-Fi error` / `Not found` | Wrong name, 5 GHz network, or weak signal | Use a 2.4 GHz network; check the name; try `WIFI_TX_POWER = 8.5` |
-| `Loading...` forever, log keeps saying `Connecting to Wi-Fi` | Many Super Mini boards have a weak antenna design that fails at full transmit power | `WIFI_TX_POWER = 8.5` in `settings.py` |
+| `Wi-Fi error` / `Wrong password` | Wrong `password` in `main.py` | Fix it and run `make esp32-update` |
+| `Wi-Fi error` / `Not found` | Wrong name, 5 GHz network, or weak signal | Use a 2.4 GHz network; check the name; try `Wifi(..., tx_power=8.5)` |
+| `Loading...` forever, log keeps saying `Connecting to Wi-Fi` | Many Super Mini boards have a weak antenna design that fails at full transmit power | `Wifi(..., tx_power=8.5)` in `main.py` |
 | `No network?` / `Network error` in the log | No internet, or the clock sync (NTP) failed | Check your router; the board keeps retrying |
 | `Network error: 16` in the log, after `Clock synced.` | Not enough free memory for the TLS connection, usually because `.py` files were copied instead of the compiled `.mpy` files | `make esp32-update`; check that `mpremote ls :display_usage` lists only `.mpy` files |
 | `MemoryError` in the log | Not enough free memory for the TLS connection | Reset the board; make sure no other code runs in `boot.py` |

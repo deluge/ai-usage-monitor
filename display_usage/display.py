@@ -1,24 +1,15 @@
-from display_usage.errors import SettingsError
 from display_usage.utils import (
     Timezone,
     format_reset_current,
     format_reset_weekly,
     format_updated_at,
-    load_font,
     read_window,
     ssd1309_spi_class,
 )
 
 
-# Each board has only its own driver modules; the error is raised when the class is created.
-PI_IMPORT_ERROR: ImportError | None = None
+# The ESP32's driver modules are missing on CPython; the error is raised by OledM1547pEsp32().
 ESP32_IMPORT_ERROR: ImportError | None = None
-try:
-    from luma.core.interface import serial
-    from luma.oled import device as luma_device
-    from PIL import Image, ImageDraw
-except ImportError as error:
-    PI_IMPORT_ERROR = error
 try:
     import ssd1306
     from machine import SPI, Pin
@@ -34,23 +25,35 @@ if TYPE_CHECKING:
 
     from json_types import Usage
 
-    from display_usage import settings
-    from display_usage.utils import Font
-else:
-    try:
-        import settings  # your settings.py next to main.py
-    except ImportError:
-        raise SettingsError("settings.py is missing next to main.py (see the board guide)")
+# The SSD1309 init sequence: MicroPython's ssd1306 driver also sends 0xAD 0x30 (SSD1306
+# internal IREF), which makes an SSD1309 show grey vertical streaks below lit pixels.
+SSD1309_INIT = (
+    0xAE,  # display off
+    0xD5, 0x80,  # clock divide ratio / oscillator frequency
+    0xA8, 0x3F,  # multiplex ratio: 64 rows
+    0xD3, 0x00,  # display offset
+    0x40,  # start line 0
+    0x8D, 0x14,  # charge pump on (ignored by the SSD1309)
+    0x20, 0x00,  # horizontal addressing mode
+    0xA1,  # segment remap
+    0xC8,  # COM scan direction: remapped
+    0xDA, 0x12,  # COM pins configuration
+    0xD9, 0xF1,  # pre-charge period
+    0xDB, 0x40,  # VCOMH deselect level
+    0xA4,  # output follows RAM contents
+    0xA6,  # not inverted
+    0xAF,  # display on
+)  # fmt: skip
 
 
 class BaseDisplay:
     """
     Screen layout for a 128×64 display, drawn with a few primitives.
 
-    Subclasses (OledM1547pPizeroW, OledM1547pEsp32 below) set up the hardware and fonts
-    (self.font, self.font_small) and implement clear(), show(), text(), textlength()
-    and rectangle(). Coordinates work like PIL: text() takes the top left corner and
-    rectangle() includes both end points.
+    Subclasses (OledM1547pEsp32 below) set up the hardware
+    and fonts (self.font, self.font_small) and implement clear(), show(), text(),
+    textlength() and rectangle(). Coordinates work like PIL: text() takes the top left
+    corner and rectangle() includes both end points.
     """
 
     WIDTH = 128
@@ -60,13 +63,11 @@ class BaseDisplay:
     LINE_HEIGHT = 14
     BAR_LEFT = 52  # leaves room for the "Current" / "Weekly" label
     BAR_HEIGHT = 7
-    # Constructor arguments that UsageMonitor.create() takes from the DISPLAY_* settings.
-    SETTINGS: "tuple[str, ...]" = ()
-
     font: "Any"
     font_small: "Any"
 
     def __init__(self, timezone: Timezone | None = None) -> None:
+        """Without a timezone the reset times are shown in UTC (the ESP32 has no timezone)."""
         self.timezone = timezone or Timezone()
 
     def clear(self) -> None:
@@ -131,93 +132,14 @@ class BaseDisplay:
             self.rectangle(left + 1, top + 1, left + 1 + fill_width, bottom - 1, fill=True)
 
 
-class OledM1547pPizeroW(BaseDisplay):
-    """1.54" 7-pin SPI OLED on the Raspberry Pi (Zero W), driven by luma.oled."""
-
-    SETTINGS = (
-        "controller",
-        "contrast",
-        "rotate",
-        "gpio_data_command",
-        "gpio_reset",
-        "spi_port",
-        "spi_device",
-        "bus_speed_hz",
-    )
-
-    def __init__(
-        self,
-        timezone: Timezone | None = None,
-        controller: str = "ssd1309",
-        contrast: int = 200,
-        rotate: int = 0,
-        gpio_data_command: int = 24,
-        gpio_reset: int = 25,
-        spi_port: int = 0,
-        spi_device: int = 0,
-        bus_speed_hz: int = 8_000_000,
-    ) -> None:
-        if PI_IMPORT_ERROR:
-            raise PI_IMPORT_ERROR
-        if controller not in settings.PI_CONTROLLERS:
-            raise ValueError(f"controller must be one of {', '.join(settings.PI_CONTROLLERS)}")
-        super().__init__(timezone)
-        spi = serial.spi(
-            port=spi_port,
-            device=spi_device,
-            gpio_DC=gpio_data_command,
-            gpio_RST=gpio_reset,
-            bus_speed_hz=bus_speed_hz,
-        )
-        self.device = getattr(luma_device, controller)(
-            spi, width=self.WIDTH, height=self.HEIGHT, rotate=rotate
-        )
-        self.device.contrast(contrast)
-        self.font = load_font(self.FONT_SIZE, settings.FONT_DIRECTORY)
-        self.font_small = load_font(self.SMALL_FONT_SIZE, settings.FONT_DIRECTORY)
-        self.clear()
-
-    def clear(self) -> None:
-        self.image = Image.new(self.device.mode, self.device.size)
-        self.draw = ImageDraw.Draw(self.image)
-
-    def show(self) -> None:
-        self.device.display(self.image)
-
-    def text(self, left: float, top: float, text: str, font: "Font") -> None:
-        self.draw.text((left, top), text, font=font, fill="white")
-
-    def textlength(self, text: str, font: "Font") -> float:
-        return self.draw.textlength(text, font=font)
-
-    def rectangle(
-        self, left: float, top: float, right: float, bottom: float, fill: bool = False
-    ) -> None:
-        self.draw.rectangle(
-            (left, top, right, bottom), outline="white", fill="white" if fill else None
-        )
-
-
 class OledM1547pEsp32(BaseDisplay):
     """1.54" 7-pin SPI OLED on the ESP32-C3 Super Mini, driven by MicroPython's ssd1306."""
 
-    SETTINGS = (
-        "contrast",
-        "flip",
-        "gpio_clock",
-        "gpio_data",
-        "gpio_chip_select",
-        "gpio_data_command",
-        "gpio_reset",
-        "spi_bus",
-        "bus_speed_hz",
-    )
-
     def __init__(
         self,
         timezone: Timezone | None = None,
-        contrast: int = 200,
-        flip: bool = False,
+        contrast: int = 200,  # 0-255
+        flip: bool = False,  # True turns the picture upside down
         gpio_clock: int = 6,
         gpio_data: int = 7,
         gpio_chip_select: int = 10,
@@ -225,12 +147,13 @@ class OledM1547pEsp32(BaseDisplay):
         gpio_reset: int = 4,
         spi_bus: int = 1,
         bus_speed_hz: int = 8_000_000,
+        init_sequence: "tuple[int, ...]" = SSD1309_INIT,
     ) -> None:
         if ESP32_IMPORT_ERROR:
             raise ESP32_IMPORT_ERROR
         super().__init__(timezone)
         spi = SPI(spi_bus, baudrate=bus_speed_hz, sck=Pin(gpio_clock), mosi=Pin(gpio_data))
-        self.device = ssd1309_spi_class(ssd1306, settings.SSD1309_INIT)(
+        self.device = ssd1309_spi_class(ssd1306, init_sequence)(
             self.WIDTH,
             self.HEIGHT,
             spi,
@@ -240,7 +163,7 @@ class OledM1547pEsp32(BaseDisplay):
         )
         self.device.contrast(contrast)
         self.device.rotate(flip)
-        # The same font and sizes as on the Pi, pre-rendered by tools/make_esp32_fonts.py.
+        # DejaVu Sans in both sizes, pre-rendered by tools/make_esp32_fonts.py.
         self.font = BitmapFont(dejavu_sans_11)
         self.font_small = BitmapFont(dejavu_sans_10)
 

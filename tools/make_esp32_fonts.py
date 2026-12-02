@@ -3,7 +3,7 @@ Convert DejaVu Sans into bitmap font modules for the ESP32.
 
 MicroPython can't read TTF files, so this renders every printable ASCII character
 on your computer and stores the pixels in Python modules (display_usage/dejavu_sans_*.py).
-It uses the same font and sizes as the Raspberry Pi, so both displays show the same pixels.
+It uses the sizes of BaseDisplay (FONT_SIZE, SMALL_FONT_SIZE) and PIL's text layout.
 
 Run it from the project folder (needs Pillow and DejaVuSans.ttf):
 

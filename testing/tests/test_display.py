@@ -1,20 +1,12 @@
-import inspect
-
 import pytest
 from freezegun import freeze_time
-from PIL import ImageChops
 
 from display_usage import display as display_module
-from display_usage.display import (
-    BaseDisplay,
-    OledM1547pEsp32,
-    OledM1547pPizeroW,
-)
+from display_usage.display import BaseDisplay, OledM1547pEsp32
 from display_usage.utils import Timezone
 from testing.fakes.data import NOW, USAGE_WITH_RESETS
 from testing.fakes.display import PrimitivesDisplay
 from testing.fakes.micropython import Pin
-from testing.fakes.project import PROJECT_SETTINGS
 
 
 USAGE = USAGE_WITH_RESETS
@@ -26,11 +18,6 @@ def bar_fill(screen, top):
         if fill and rect_top == top + 1:
             return right
     return None
-
-
-def lit_pixels(image, box=None):
-    image = image.crop(box) if box else image
-    return sum(image.convert("L").histogram()[1:])
 
 
 def pixels_in(oled, left, top, right, bottom):
@@ -157,125 +144,6 @@ class TestShowUsage:
         assert screen.texts() == ["Current", "0%", "Reset: --", "Weekly", "0%", "Reset: --"]
 
 
-class TestDisplaySettings:
-    @pytest.mark.parametrize("display_class", [OledM1547pPizeroW, OledM1547pEsp32])
-    def test_settings_are_the_constructor_arguments(self, display_class):
-        arguments = list(inspect.signature(display_class).parameters)
-
-        assert list(display_class.SETTINGS) == [
-            name for name in arguments if name != "timezone"
-        ]
-
-    @pytest.mark.parametrize("display_class", [OledM1547pPizeroW, OledM1547pEsp32])
-    def test_every_display_setting_has_a_default(self, display_class):
-        for name in display_class.SETTINGS:
-            assert getattr(PROJECT_SETTINGS, "DISPLAY_" + name.upper()) is None
-
-
-class TestOledM1547pPizeroW:
-    def test_init_sets_up_spi_and_controller(self, pizerow_oled, pizerow_hardware):
-        assert pizerow_hardware["spi"] == {
-            "port": 0,
-            "device": 0,
-            "gpio_DC": 24,
-            "gpio_RST": 25,
-            "bus_speed_hz": 8_000_000,
-        }
-        assert pizerow_hardware["controller"] == ("serial", 128, 64, 0)
-        assert pizerow_hardware["contrast"] == 200
-        assert pizerow_oled.timezone.utc_offset is None
-        assert pizerow_oled.image.size == (128, 64)
-
-    def test_init_keeps_timezone(self, pizerow_hardware):
-        timezone = Timezone(1)
-
-        assert OledM1547pPizeroW(timezone=timezone).timezone is timezone
-
-    def test_missing_driver_raises_import_error(self, monkeypatch, pizerow_hardware):
-        error = ImportError("no module named 'luma'")
-        monkeypatch.setattr(display_module, "PI_IMPORT_ERROR", error)
-
-        with pytest.raises(ImportError, match="luma"):
-            OledM1547pPizeroW()
-
-    def test_unknown_controller_raises_value_error(self, pizerow_hardware):
-        with pytest.raises(ValueError, match="controller must be one of ssd1306, ssd1309"):
-            OledM1547pPizeroW(controller="unknown")
-
-    def test_nothing_is_shown_before_show(self, pizerow_oled):
-        pizerow_oled.text(0, 0, "Hello", pizerow_oled.font)
-
-        assert pizerow_oled.device.image is None
-
-    def test_show_loading_draws_more_pixels_with_more_dots(self, pizerow_oled):
-        pizerow_oled.show_loading(1)
-        one_dot = pizerow_oled.device.image.copy()
-
-        pizerow_oled.show_loading()
-
-        assert lit_pixels(pizerow_oled.device.image) > lit_pixels(one_dot)
-
-    def test_clear_empties_the_screen(self, pizerow_oled):
-        pizerow_oled.show_loading()
-
-        pizerow_oled.clear()
-        pizerow_oled.show()
-
-        assert lit_pixels(pizerow_oled.device.image) == 0
-
-    def test_show_message_draws_lines(self, pizerow_oled):
-        pizerow_oled.show_message("First", "", "Third")
-
-        image = pizerow_oled.device.image
-        assert lit_pixels(image, (0, 0, 128, 14)) > 0
-        assert lit_pixels(image, (0, 14, 128, 28)) == 0
-        assert lit_pixels(image, (0, 28, 128, 42)) > 0
-
-    def test_textlength_grows_with_text(self, pizerow_oled):
-        font = pizerow_oled.font
-
-        assert 0 < pizerow_oled.textlength("Hi", font) < pizerow_oled.textlength("Hello", font)
-
-    def test_rectangle_draws_outline_or_filled(self, pizerow_oled):
-        pizerow_oled.clear()
-        pizerow_oled.rectangle(10, 10, 19, 14)
-        pizerow_oled.rectangle(30, 10, 39, 14, fill=True)
-        pizerow_oled.show()
-
-        image = pizerow_oled.device.image
-        assert lit_pixels(image, (10, 10, 20, 15)) == 2 * 10 + 2 * 3
-        assert lit_pixels(image, (30, 10, 40, 15)) == 10 * 5
-
-
-@freeze_time("2026-11-24 12:00:00")
-class TestOledM1547pPizeroWShowUsage:
-    def test_draws_both_blocks_and_divider(self, pizerow_oled):
-        pizerow_oled.show_usage(USAGE)
-
-        image = pizerow_oled.device.image
-        assert lit_pixels(image, (0, 31, 128, 32)) == 128
-        assert lit_pixels(image, (0, 0, 128, 31)) > 0
-        assert lit_pixels(image, (0, 32, 128, 64)) > 0
-
-    def test_bar_grows_with_utilization(self, pizerow_oled):
-        bar_box = (pizerow_oled.BAR_LEFT + 1, 4, 100, 10)
-        pizerow_oled.show_usage({"five_hour": {"utilization": 10}})
-        low = lit_pixels(pizerow_oled.device.image, bar_box)
-
-        pizerow_oled.show_usage({"five_hour": {"utilization": 90}})
-        high = lit_pixels(pizerow_oled.device.image, bar_box)
-
-        assert high > low
-
-    def test_missing_data_looks_like_zero(self, pizerow_oled):
-        pizerow_oled.show_usage({"five_hour": None})
-        empty = pizerow_oled.device.image.copy()
-
-        pizerow_oled.show_usage({"five_hour": {"utilization": 0}, "seven_day": {}})
-
-        assert ImageChops.difference(empty, pizerow_oled.device.image).getbbox() is None
-
-
 class TestOledM1547pEsp32:
     def test_init_sets_up_spi_and_pins(self, esp32_oled):
         device = esp32_oled.device
@@ -289,10 +157,15 @@ class TestOledM1547pEsp32:
     def test_init_sends_ssd1309_sequence(self):
         device = OledM1547pEsp32().device
 
-        assert device.commands == list(PROJECT_SETTINGS.SSD1309_INIT)
+        assert device.commands == list(display_module.SSD1309_INIT)
         assert 0xAD not in device.commands  # SSD1306 IREF command causes streaks on an SSD1309
         assert device.pixels == set()
         assert device.shown == 1
+
+    def test_other_init_sequence_is_sent(self):
+        device = OledM1547pEsp32(init_sequence=(0xAE, 0xAF)).device
+
+        assert device.commands == [0xAE, 0xAF]
 
     def test_missing_driver_raises_import_error(self, monkeypatch):
         error = ImportError("no module named 'ssd1306'")

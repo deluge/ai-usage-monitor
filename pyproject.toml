@@ -3,7 +3,7 @@ requires = ["setuptools"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
-include = ["display_usage*", "desktop*"]
+include = ["display_usage*"]
 
 [project]
 name = "ai-usage-monitor"
@@ -14,21 +14,17 @@ dependencies = []
 [project.optional-dependencies]
 testing = [
 	"freezegun>=1.5.5,<1.6",
-	"luma.oled>=3.16,<3.17",
 	"mpy-cross>=1.29,<1.30",  # compiles the ESP32 code (make esp32), same version as the firmware
 	"mypy>=2.4,<2.5",
-	"Pillow>=13,<13.1",
+	"Pillow>=13,<13.1",  # tools/make_esp32_fonts.py (mypy checks it)
 	"pytest>=9.2,<9.3",
 	"pytest-cov>=7.1.0,<7.2",
 	"requests>=2.34,<2.35",
 	"ruff>=0.17.3,<0.18",
 	"types-requests>=2.33,<2.34",  # types of the requests library for mypy
 ]
-desktop = [
-	"pyobjc-framework-Cocoa>=13.1,<13.2; sys_platform == 'darwin'",  # AppKit window of the desktop app
-]
 develop = [
-	"ai-usage-monitor[testing,desktop]",
+	"ai-usage-monitor[testing]",
 	"esptool>=5.7,<5.8",  # flashes the MicroPython firmware onto the ESP32
 	"ipdb>=0.13.13,<0.14",
 	"mpremote>=1.29,<1.30",  # copies files to the ESP32 (make esp32-install, esp32-update, ...)
@@ -63,7 +59,7 @@ select = [
 ]
 
 [tool.ruff.lint.isort]
-known-first-party = ["display_usage", "desktop"]
+known-first-party = ["display_usage"]
 lines-after-imports = 2
 
 [tool.ruff.lint.flake8-tidy-imports]
@@ -73,13 +69,11 @@ ban-relative-imports = "all"
 branch = true
 source = [
 	"display_usage",
-	"desktop",
 ]
 
 omit = [
 	"*/__init__.py",
 	"display_usage/dejavu_sans_*.py",  # generated font data
-	"desktop/app.py",  # AppKit window, macOS only (not on the CI); its logic is in emulator.py
 ]
 
 [tool.coverage.report]
@@ -94,8 +88,8 @@ exclude_lines = [
 
 [tool.mypy]
 python_version = "3.13"
-files = ["display_usage", "desktop", "testing", "tools", "conftest.py"]
-# Types of the MicroPython modules and luma.oled, which have none.
+files = ["display_usage", "testing", "tools", "conftest.py"]
+# Types of the MicroPython modules, which have none.
 mypy_path = "stubs"
 disallow_untyped_defs = true
 disallow_incomplete_defs = true
@@ -104,11 +98,6 @@ warn_redundant_casts = true
 warn_unused_ignores = true
 strict_equality = true
 extra_checks = true
-
-# PyObjC (desktop app) has no type information and isn't installed on the CI.
-[[tool.mypy.overrides]]
-module = ["AppKit", "Foundation", "objc", "PyObjCTools.*"]
-ignore_missing_imports = true
 
 # The tests are checked, but don't need annotations.
 [[tool.mypy.overrides]]

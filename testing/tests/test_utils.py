@@ -1,10 +1,8 @@
 import calendar
-import os
 from typing import TYPE_CHECKING
 
 import pytest
 from freezegun import freeze_time
-from PIL import ImageFont
 
 from display_usage import utils
 from display_usage.utils import (
@@ -13,11 +11,9 @@ from display_usage.utils import (
     format_reset_current,
     format_reset_weekly,
     format_updated_at,
-    load_font,
     log,
     parse_reset,
     parse_retry_after,
-    project_dir,
     read_window,
     sunday_of_month,
     unix_time,
@@ -198,16 +194,11 @@ class TestReadWindow:
         assert read_window({"utilization": 87.0, "resets_at": resets_at}) == (0.0, None)
 
 
-class TestProjectDir:
-    def test_contains_pyproject(self):
-        assert os.path.isfile(os.path.join(project_dir(), "pyproject.toml"))
-
-
 class TestExpandUser:
     def test_tilde_becomes_home_folder(self, monkeypatch):
-        monkeypatch.setenv("HOME", "/home/pi")
+        monkeypatch.setenv("HOME", "/Users/me")
 
-        assert expand_user("~/creds.json") == "/home/pi/creds.json"
+        assert expand_user("~/creds.json") == "/Users/me/creds.json"
 
     def test_path_stays_without_os_path(self, monkeypatch):
         monkeypatch.setattr(utils, "expanduser", None)
@@ -235,20 +226,3 @@ class TestParseRetryAfter:
 
         assert parse_retry_after("Tue, 24 Nov 2026 12:05:00 GMT") is None
         assert parse_retry_after("300") == 300
-
-
-class TestLoadFont:
-    def test_existing_truetype_font_is_loaded(self, monkeypatch, tmp_path):
-        font_file = tmp_path / "DejaVuSans-Bold.ttf"
-        font_file.touch()
-        loaded = []
-        monkeypatch.setattr(ImageFont, "truetype", lambda *args: loaded.append(args))
-
-        load_font(11, f"{tmp_path}/")
-
-        assert loaded == [(str(font_file), 11)]
-
-    def test_missing_fonts_fall_back_to_default(self, tmp_path):
-        font = load_font(11, f"{tmp_path}/")
-
-        assert isinstance(font, ImageFont.ImageFont | ImageFont.FreeTypeFont)

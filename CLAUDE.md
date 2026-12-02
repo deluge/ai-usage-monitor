@@ -2,25 +2,21 @@
 
 ## Project Overview
 
-A small desk display for the Claude usage limits (current 5-hour and weekly window): a 1.54" 128×64 SPI OLED (SSD1309) driven by a Raspberry Pi Zero W (Python 3) or an ESP32-C3 Super Mini (MicroPython). A macOS desktop app (`desktop/`, PyObjC) emulates the display. It reads the undocumented `https://api.anthropic.com/api/oauth/usage` endpoint with the user's Claude Code login and refreshes the token itself. `3Dprint/` holds OpenSCAD cases for both boards.
+A small desk display for the Claude usage limits (current 5-hour and weekly window): a 1.54" 128×64 SPI OLED (SSD1309) driven by an ESP32-C3 Super Mini (MicroPython). It reads the undocumented `https://api.anthropic.com/api/oauth/usage` endpoint with the user's Claude Code login and refreshes the token itself. `3Dprint/` holds the OpenSCAD case.
 
 ## Commands
 
 ```bash
-make devinstall                  # uv sync --locked --extra develop (pytest, ruff, mypy, ipdb, esptool, mpremote, mpy-cross, pyobjc on macOS)
+make devinstall                  # uv sync --locked --extra develop (pytest, ruff, mypy, ipdb, esptool, mpremote, mpy-cross)
 make tests                       # uv run py.test ${ARGS}
 make tests ARGS="-k monitor"     # single test / ARGS="testing/tests/test_api.py" for one module
 make coverage                    # tests with coverage, fails below 100% (line + branch)
 make coverage-html               # HTML report in htmlcov/
 make check                       # ruff format --check, ruff check, mypy (same as CI)
 make correct                     # ruff check --fix . && ruff format .
-make mac                         # start the macOS desktop app (uv run --extra desktop)
-make mac-hooks                   # add the session-dot hooks to ~/.claude/settings.json (python -m desktop.sessions install)
-make mac-app                     # build dist/AI Usage Monitor.app (launcher for this folder's .venv)
 make esp32                       # compile display_usage/ to .mpy files in build/esp32 (mpy-cross)
-make esp32-install               # first install on the board: ssd1306 driver, code, main.py, settings.py (as .mpy), credentials.json
-make esp32-update                # replace code and main.py on the board (keeps settings and credentials)
-make esp32-settings              # compile settings.py and copy it to the board
+make esp32-install               # first install on the board: ssd1306 driver, code, main.py, credentials.json
+make esp32-update                # replace code and main.py on the board (keeps credentials)
 make esp32-credentials           # copy credentials.json to the board (only fresh ones)
 make esp32-log                   # reset the board and show its log
 make clean                       # remove build/, dist/, htmlcov/, coverage files
@@ -30,33 +26,28 @@ The `Makefile` exports `PYTHONDONTWRITEBYTECODE=1`; run Python outside it with `
 
 ## Architecture
 
-- Flat package `display_usage/`, the same code on both boards. Everything must run on CPython 3.13 **and** MicroPython: no `datetime`, `threading`, `logging`, `typing` at runtime or `os.path` without a fallback.
-  - `monitor.py` — `UsageMonitor`: `create(display_class, wifi_class=None)` builds Wi-Fi, API, timezone and display from the flat `WIFI_*`, `API_*`, `TIMEZONE_*`, `DISPLAY_*` and `MONITOR_*` settings; `DISPLAY_*` settings that are `None` keep the board's default, and each display class lists the ones it takes in `SETTINGS`. On the Pi it first changes to the project folder (for `credentials.json`). `check_settings()` stops on unknown `WIFI_`/`TIMEZONE_`/`API_`/`MONITOR_`/`DESKTOP_` names (valid ones in `SETTING_NAMES`, kept in sync by a test) and on set `DISPLAY_*` settings the board's class doesn't take (typos included). `run()` is the fetch/redraw loop. Retry and error handling live here.
-  - `settings.py` — default values only, no functions: `WIFI_*`, `TIMEZONE_*`, `DISPLAY_*` (all `None` = board default), `API_*`, `MONITOR_*` (constructor arguments of each part, `WIFI_SSID` / `WIFI_PASSWORD` required on the ESP32) and the fixed values (retry delays, `STALE_AFTER`, …). The user's project `settings.py` does `from display_usage.settings import *` and overrides what it needs.
+- Flat package `display_usage/`. Everything must run on CPython 3.13 **and** MicroPython: no `datetime`, `threading`, `logging`, `typing` at runtime or `os.path` without a fallback.
+  - `monitor.py` — `UsageMonitor(oled, wifi=None, api=None, …)`: `api` defaults to `ClaudeApi()`; the intervals, `stale_after`, `frame_delay` and all retry delays are `__init__` arguments with defaults (the Wi-Fi delays `error_retry_delay`/`wait_delay` belong to `Wifi`). `run()` is the fetch/redraw loop. Retry and error handling live here.
   - `api.py` — `ClaudeApi`: credentials file, token refresh (two token URLs), usage request via `requests` (CPython and MicroPython share its interface).
-  - `display.py` — `BaseDisplay` (screen layout drawn with `clear`, `show`, `text`, `textlength`, `rectangle`), `OledM1547pPizeroW` (luma.oled + PIL TrueType) and `OledM1547pEsp32` (MicroPython `ssd1306` with luma's SSD1309 init sequence + bitmap fonts).
-  - `wifi.py` (`Wifi`, ESP32 only), `font.py` (`BitmapFont`; `framebuf` is optional at import so the desktop app can use the fonts), `dejavu_sans_10.py` / `dejavu_sans_11.py` (generated by `tools/make_esp32_fonts.py`, do not edit).
-  - `utils.py` — helpers: `log`, `unix_time`, `Timezone`, reset-time formatting, `project_dir`, `expand_user`, `load_font` (Pi TrueType fonts), `ssd1309_spi_class` (ESP32 driver class with a given init sequence), `parse_retry_after`.
-  - `errors.py` — `HttpError`, `CredentialsMissing`, `WifiError`, `SettingsError`.
-- `desktop/` — macOS desktop app, CPython only (never copied to the ESP32, may use `threading`/`typing`), extra `desktop` (`pyobjc-framework-Cocoa`, darwin only).
-  - `emulator.py` — `OledM1547pEmulator(BaseDisplay)`: a `bytearray` pixel buffer drawn with the ESP32 bitmap fonts, pixel-identical to `OledM1547pEsp32` (test); Pixel values `LIT` and `STATUS_DOT` (the session dot after the current reset, drawn in `draw_block()`; colored by the app); `show()` passes a `bytes` snapshot to `on_show`. `create_monitor()` builds a `UsageMonitor` with `DESKTOP_CREDENTIALS_FILE` and the `TIMEZONE_*`/`API_TIMEOUT`/`MONITOR_*` settings, ignoring the board's `WIFI_*`/`DISPLAY_*` (no `check_settings()`). `DISPLAYS` lists the displays the start window offers.
-  - `sessions.py` — Claude Code hook (`python -m desktop.sessions`, event JSON on stdin) writing `thinking`/`done` per session into `DESKTOP_SESSIONS_DIRECTORY` (removed on `SessionEnd`); must never print to stdout or fail. `any_session_thinking()` (with `DESKTOP_THINKING_TIMEOUT`, as Esc sends no `Stop`); `install_hooks()` merges the hooks into `~/.claude/settings.json`.
-  - `app.py` — AppKit UI: display chooser, then a `PixelView` (an `NSTimer` reads the session state and blinks the dot red, green when done); `UsageMonitor.run()` runs in a daemon thread, frames reach the main thread via `AppHelper.callAfter`. Omitted from coverage (PyObjC isn't installable on the Ubuntu CI): keep logic in `emulator.py`.
-- Code that needs settings (`monitor.py`, `display.py`, `api.py`, `wifi.py`, `desktop/emulator.py`) imports the project's `settings` at the top (`import settings`; without a project `settings.py` it raises `SettingsError`, there is no fallback to the defaults) and reads `settings.X` at use time. Constants that users may change (also `PI_CONTROLLERS`, `FONT_DIRECTORY`, `SSD1309_INIT`) live in `display_usage/settings.py`, not in the modules. Never import `display_usage.settings` in the code at runtime (only under `TYPE_CHECKING` for mypy), so the user can override everything. Constructor defaults of `ClaudeApi`, `Wifi` and `UsageMonitor` come from `settings`, so each default exists once; only the display classes keep their own (board-specific) defaults.
-- Board-specific modules are imported at the top of `display.py` inside `try: … except ImportError as error:` (luma/PIL on the Pi, `machine`/`ssd1306`/`framebuf` on the ESP32); the stored `PI_IMPORT_ERROR` / `ESP32_IMPORT_ERROR` is raised when that board's class is created, so a missing driver still shows a clear `ImportError`.
-- The user's own files in the project root, all gitignored: `main.py` (imports the board's display class and on the ESP32 `Wifi`, then `UsageMonitor.create(...)` and `.run()`), `settings.py` (required on both boards and for the desktop app, see above), `credentials.json`, `credentials_desktop.json` (the desktop app's own login, so it never refreshes the board's token away). Examples: commented next to each default in `display_usage/settings.py`, and `credentials.example.json`. On the ESP32 the settings go to the board as `settings.mpy`.
-- `stubs/` — type stubs for mypy: MicroPython modules, luma.oled and `json_types.pyi` (the project's JSON shapes as `TypedDict`s, imported as `json_types` only under `TYPE_CHECKING`).
+  - `display.py` — `BaseDisplay` (screen layout drawn with `clear`, `show`, `text`, `textlength`, `rectangle`), `OledM1547pEsp32` (MicroPython `ssd1306` with the SSD1309 init sequence + bitmap fonts, pins/contrast/flip as `__init__` arguments; without a timezone `BaseDisplay` uses `Timezone()`, which is UTC on the ESP32).
+  - `wifi.py` (`Wifi`, ESP32 only), `font.py` (`BitmapFont`), `dejavu_sans_10.py` / `dejavu_sans_11.py` (generated by `tools/make_esp32_fonts.py`, do not edit).
+  - `utils.py` — helpers: `log`, `unix_time`, `Timezone`, reset-time formatting, `project_dir`, `expand_user`, `ssd1309_spi_class` (ESP32 driver class with a given init sequence), `parse_retry_after`.
+  - `errors.py` — `HttpError`, `CredentialsMissing`, `WifiError`.
+- There is no `settings.py`: every value users may change (also `SSD1309_INIT`, as `init_sequence`) is an `__init__` argument with a plain default of the class that uses it (`ClaudeApi`, `Wifi`, `UsageMonitor`, `OledM1547pEsp32`); the user changes it by passing arguments in `main.py`. Module constants hold only what the user never changes, or a default too long for the signature (`SSD1309_INIT`).
+- The ESP32 driver modules (`machine`/`ssd1306`/`framebuf`) are imported at the top of `display.py` inside `try: … except ImportError as error:` (missing on CPython); the stored `ESP32_IMPORT_ERROR` is raised by `OledM1547pEsp32()`, so a missing driver still shows a clear `ImportError`.
+- The user's own files in the project root, all gitignored: `main.py` (creates `OledM1547pEsp32(timezone=…, …)` and `Wifi(ssid, password)` and runs `UsageMonitor(display, wifi).run()`; holds the Wi-Fi password), `credentials.json`. Examples: README_ESP32_C3.md and `credentials.example.json`.
+- `stubs/` — type stubs for mypy: MicroPython modules and `json_types.pyi` (the project's JSON shapes as `TypedDict`s, imported as `json_types` only under `TYPE_CHECKING`).
 - The ESP32 gets precompiled `.mpy` files: compiling `.py` on the board fragments memory and TLS then fails. Keep code and data small (fonts store tables as `bytes`).
-- `3Dprint/` — `pizero_oled154_case.scad` and `esp32c3_oled154_wedge.scad` (OpenSCAD Customizer parameters at the top, `part` selects print/body/plate/assembly), with ready STLs. README images of the cases are in `docs/cases/`.
+- `3Dprint/` — `esp32c3_oled154_wedge.scad` (OpenSCAD Customizer parameters at the top, `part` selects print/body/plate/assembly), with ready STLs. README images of the case are in `docs/cases/`.
 
 ## Testing
 
-- pytest; tests in `testing/tests/test_<module>.py`, one file per module of `display_usage/` and `desktop/` (except `app.py`). Fakes and shared test data in `testing/fakes/` (`api.py`: `FakeServer`, `FakeApi`, `FakeWifi`, `http_error`; `display.py`: `FakeDisplay`, `PrimitivesDisplay`; `micropython.py`: fake MicroPython modules; `data.py`: `NOW`, `USAGE`, `USAGE_WITH_RESETS`; `project.py`: `PROJECT_SETTINGS`).
+- pytest; tests in `testing/tests/test_<module>.py`, one file per module of `display_usage/`. Fakes and shared test data in `testing/fakes/` (`api.py`: `FakeServer`, `FakeApi`, `FakeWifi`, `http_error`; `display.py`: `FakeDisplay`, `PrimitivesDisplay`; `micropython.py`: fake MicroPython modules; `data.py`: `NOW`, `USAGE`, `USAGE_WITH_RESETS`).
 - **All fixtures live in the repo-root `conftest.py`** — no other `conftest.py`, no `@pytest.fixture` in test modules, never import from `conftest.py`.
-- `conftest.py` imports `testing.fakes.micropython` and `testing.fakes.project` first: they put the fake MicroPython modules into `sys.modules` (so the ESP32 code imports normally) and make `import settings` find `PROJECT_SETTINGS` (a module that runs `from display_usage.settings import *`, standing in for the user's `settings.py`), so a local `settings.py` never leaks into tests. Change settings in tests with `monkeypatch.setattr(PROJECT_SETTINGS, ...)`. The fixtures `micropython_clock` / `micropython_network` reset the fakes' state per test.
+- `conftest.py` imports `testing.fakes.micropython` first: it puts the fake MicroPython modules into `sys.modules` (so the ESP32 code imports normally). The fixtures `micropython_clock` / `micropython_network` reset the fakes' state per test.
 - An autouse fixture runs every test in UTC. `freezegun` freezes time (`2026-11-24 12:00:00` = `NOW`).
-- Mocking: pytest `monkeypatch` and the fakes (no flexmock, no responses); HTTP goes through `FakeServer` patched over `requests.request`. The Pi display draws on luma's `dummy` device.
-- **Coverage: 100% (line + branch), enforced** with `fail_under = 100` in `pyproject.toml`. Never lower it and never add `# pragma: no cover` — write the test. The only configured exclusions are `raise NotImplementedError`, `except ImportError` blocks (MicroPython fallbacks, the other board's drivers) `if TYPE_CHECKING:` and the omitted files (generated fonts, `desktop/app.py`).
+- Mocking: pytest `monkeypatch` and the fakes (no flexmock, no responses); HTTP goes through `FakeServer` patched over `requests.request`.
+- **Coverage: 100% (line + branch), enforced** with `fail_under = 100` in `pyproject.toml`. Never lower it and never add `# pragma: no cover` — write the test. The only configured exclusions are `raise NotImplementedError`, `except ImportError` blocks (MicroPython fallbacks, the other board's drivers) `if TYPE_CHECKING:` and the omitted files (generated fonts).
 - Write tests for every new unit of behavior, at the layer that exercises it; don't repeat the same assertion across layers.
 - Prefer `pytest.mark.parametrize` over copy-pasted cases. Keep data deterministic.
 - Mock at the narrowest point (one attribute via `monkeypatch`), never whole modules globally.
@@ -69,14 +60,13 @@ The `Makefile` exports `PYTHONDONTWRITEBYTECODE=1`; run Python outside it with `
 
 - `main` is the only long-lived branch; feature branches `feature/<short-name>`, PRs against `main`.
 - Commit messages: short, lowercase, English, imperative (`add type checking`, `fix the freeze screen`). One logical change per commit where practical; address review feedback with follow-up commits rather than rewriting shared history, unless asked to rebase.
-- Never commit secrets: `credentials.json`, `settings.py` (Wi-Fi password), `main.py` are gitignored. Never log auth tokens.
+- Never commit secrets: `credentials.json` and `main.py` (Wi-Fi password) are gitignored. Never log auth tokens.
 - GitHub Actions (`.github/workflows/ci.yml`, on push and pull request): `codestyle` (ruff format check, ruff check, mypy), `tests` (`make coverage`, coverage comment on PRs, Codecov upload on `main`), `esp32` (`make esp32`, catches code MicroPython can't compile).
 
 ## Deployment
 
-- Raspberry Pi: `git pull` in `~/ai-usage-monitor`, then `sudo systemctl restart usage-monitor` (systemd unit runs `python3 main.py`).
 - ESP32: `make esp32-update` (removes the old `display_usage/` on the board first, then copies the `.mpy` files and `main.py`).
-- Changing `main.py`'s or `settings.py`'s API (imports, calls, setting names) breaks existing installs: update the examples (comments in `display_usage/settings.py`, board guides) and say so in the summary.
+- Changing `main.py`'s API (imports, calls, argument names) breaks existing installs: update the examples (README_ESP32_C3.md, the `monitor.py` docstring) and say so in the summary.
 
 ## Code Style
 
@@ -101,7 +91,7 @@ The `Makefile` exports `PYTHONDONTWRITEBYTECODE=1`; run Python outside it with `
 ## APIs & Data
 
 - The usage endpoint is undocumented and may change; keep `TOKEN_URLS`, `CLIENT_ID` and headers in `display_usage/api.py`.
-- Credentials are rewritten on every token refresh (atomic write, `chmod 600` where available). Never merge them into `settings.py` and never copy stale credentials over the board's refreshed ones.
+- Credentials are rewritten on every token refresh (atomic write, `chmod 600` where available). Never merge them into `main.py` and never copy stale credentials over the board's refreshed ones.
 - Time: MicroPython has no `datetime`, so the code uses Unix seconds (`utils.unix_time()`, `time.time()`) and `utils.Timezone` (UTC offset + EU/US summer time rule) instead of timezone-aware datetimes. Always convert API timestamps with `parse_reset()` to UTC seconds.
 - JSON shapes (usage response, credentials) are described in `stubs/json_types.pyi`; keep it in sync when reading new keys.
 

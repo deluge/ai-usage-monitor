@@ -1,7 +1,7 @@
 """
 Access to the Claude usage data.
 
-Credentials file: credentials.json in the project folder (Pi) or on the board (ESP32)
+Credentials file: credentials.json on the board
   {"claudeAiOauth": {"accessToken": "...", "refreshToken": "...",
                      "expiresAt": 1234567890000}}
 
@@ -15,7 +15,7 @@ import os
 
 import requests
 
-from display_usage.errors import CredentialsMissing, HttpError, SettingsError
+from display_usage.errors import CredentialsMissing, HttpError
 from display_usage.utils import expand_user, log, unix_time
 
 
@@ -24,13 +24,6 @@ if TYPE_CHECKING:
     from typing import Any
 
     from json_types import Credentials, TokenResponse, Usage
-
-    from display_usage import settings
-else:
-    try:
-        import settings  # your settings.py next to main.py
-    except ImportError:
-        raise SettingsError("settings.py is missing next to main.py (see the board guide)")
 
 USAGE_URL = "https://api.anthropic.com/api/oauth/usage"
 TOKEN_URLS = [
@@ -45,8 +38,8 @@ TOKEN_REFRESH_BUFFER = 300  # refresh the token 5 minutes before it expires
 class ClaudeApi:
     def __init__(
         self,
-        credentials_file: str = settings.API_CREDENTIALS_FILE,
-        timeout: float = settings.API_TIMEOUT,
+        credentials_file: str = "credentials.json",
+        timeout: float = 20,  # seconds
     ) -> None:
         self.credentials_file = credentials_file
         self.credentials_path = expand_user(credentials_file)

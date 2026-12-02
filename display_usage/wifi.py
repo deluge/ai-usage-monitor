@@ -1,25 +1,18 @@
 import network
 import ntptime
 
-from display_usage.errors import SettingsError, WifiError
+from display_usage.errors import WifiError
 from display_usage.utils import log
 
 
 TYPE_CHECKING = False  # MicroPython has no typing module; mypy treats this as True
 if TYPE_CHECKING:
-    from display_usage import settings
-
     # MicroPython's time module has these, CPython's (and so its type information) doesn't.
     def ticks_ms() -> int: ...
     def ticks_diff(new: int, old: int) -> int: ...
 
 else:
     from time import ticks_diff, ticks_ms
-
-    try:
-        import settings  # your settings.py next to main.py
-    except ImportError:
-        raise SettingsError("settings.py is missing next to main.py (see the board guide)")
 
 
 CLOCK_SYNC_INTERVAL = 6 * 3600 * 1000  # milliseconds; the ESP32's clock drifts
@@ -34,11 +27,15 @@ class Wifi:
         self,
         ssid: str,
         password: str,
-        hostname: str = settings.WIFI_HOSTNAME,
-        tx_power: float | None = settings.WIFI_TX_POWER,
+        hostname: str = "usage-monitor",
+        tx_power: float | None = None,  # dBm; try 8.5 if the ESP32 doesn't connect
+        error_retry_delay: float = 15,  # seconds to wait after a Wi-Fi error
+        wait_delay: float = 1,  # seconds between checks while connecting
     ) -> None:
         self.ssid = ssid
         self.password = password
+        self.error_retry_delay = error_retry_delay
+        self.wait_delay = wait_delay
         network.hostname(hostname)
         self.wlan = network.WLAN(network.STA_IF)
         self.wlan.active(True)

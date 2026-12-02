@@ -1,7 +1,4 @@
-try:
-    import framebuf
-except ImportError:  # the desktop app decodes the glyphs itself (see desktop/emulator.py)
-    pass
+import framebuf
 
 
 TYPE_CHECKING = False  # MicroPython has no typing module; mypy treats this as True

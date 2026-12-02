@@ -20,10 +20,9 @@ coverage.xml
 htmlcov/
 ~*
 
-# Your own files in the project folder (see the board guides) #
+# Your own files in the project folder (see README_ESP32_C3.md) #
 ################################################################
 /main.py
-/settings.py
 
 # Never commit your Claude login #
 ##################################
