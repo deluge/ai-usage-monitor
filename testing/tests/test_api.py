@@ -32,7 +32,6 @@ class TestCredentials:
         api = ClaudeApi()
 
         assert api.credentials_file == "credentials.json"
-        assert api.credentials_path == "credentials.json"
 
     def test_missing_file_raises_without_request(self, tmp_path, server):
         api = ClaudeApi(credentials_file=str(tmp_path / "missing.json"))

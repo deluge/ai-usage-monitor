@@ -3,7 +3,6 @@
 .DS_Store*
 
 # Packages
-*.egg
 *.egg-info
 
 # Project Files #
@@ -11,7 +10,6 @@
 .venv/
 .ruff_cache/
 build/
-dist/
 *.cache
 *.pyc
 __pycache__/
@@ -27,6 +25,5 @@ htmlcov/
 # Never commit your Claude login #
 ##################################
 credentials.json
-credentials_desktop.json
 .credentials.json
 *.tmp

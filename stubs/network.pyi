@@ -3,9 +3,7 @@
 from typing import Any, Final
 
 STA_IF: Final[int]
-STAT_IDLE: Final[int]
 STAT_CONNECTING: Final[int]
-STAT_GOT_IP: Final[int]
 STAT_WRONG_PASSWORD: Final[int]
 STAT_NO_AP_FOUND: Final[int]
 

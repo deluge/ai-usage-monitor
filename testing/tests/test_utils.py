@@ -7,7 +7,6 @@ from freezegun import freeze_time
 from display_usage import utils
 from display_usage.utils import (
     Timezone,
-    expand_user,
     format_reset_current,
     format_reset_weekly,
     format_updated_at,
@@ -192,18 +191,6 @@ class TestReadWindow:
     @pytest.mark.parametrize("resets_at", ["2026-11-24T12:00:00+00:00", "2026-11-24T09:00:00Z"])
     def test_expired_window_is_empty(self, resets_at):
         assert read_window({"utilization": 87.0, "resets_at": resets_at}) == (0.0, None)
-
-
-class TestExpandUser:
-    def test_tilde_becomes_home_folder(self, monkeypatch):
-        monkeypatch.setenv("HOME", "/Users/me")
-
-        assert expand_user("~/creds.json") == "/Users/me/creds.json"
-
-    def test_path_stays_without_os_path(self, monkeypatch):
-        monkeypatch.setattr(utils, "expanduser", None)
-
-        assert expand_user("~/creds.json") == "~/creds.json"
 
 
 @freeze_time("2026-11-24 12:00:00")

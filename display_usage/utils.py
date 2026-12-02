@@ -12,11 +12,6 @@ try:
 except ImportError:  # MicroPython: Retry-After only works in seconds there
     parsedate_to_datetime = None  # type: ignore[assignment]
 
-try:
-    from os.path import expanduser
-except ImportError:  # MicroPython has no os.path and no home folder
-    expanduser = None  # type: ignore[assignment]
-
 
 TYPE_CHECKING = False  # MicroPython has no typing module; mypy treats this as True
 if TYPE_CHECKING:
@@ -33,13 +28,6 @@ EPOCH_OFFSET = 0 if time.gmtime(0)[0] == 1970 else 946_684_800
 
 def log(message: str) -> None:
     print(message, file=sys.stderr)
-
-
-def expand_user(path: str) -> str:
-    """Expand ~ to the home folder (CPython); the path stays as it is on MicroPython."""
-    if expanduser is None:
-        return path
-    return expanduser(path)
 
 
 def ssd1309_spi_class(driver: "ModuleType", init_sequence: "tuple[int, ...]") -> "Any":

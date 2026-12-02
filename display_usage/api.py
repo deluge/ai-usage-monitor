@@ -16,7 +16,7 @@ import os
 import requests
 
 from display_usage.errors import CredentialsMissing, HttpError
-from display_usage.utils import expand_user, log, unix_time
+from display_usage.utils import log, unix_time
 
 
 TYPE_CHECKING = False  # MicroPython has no typing module; mypy treats this as True
@@ -42,7 +42,6 @@ class ClaudeApi:
         timeout: float = 20,  # seconds
     ) -> None:
         self.credentials_file = credentials_file
-        self.credentials_path = expand_user(credentials_file)
         self.timeout = timeout
 
     def fetch_usage(self) -> "Usage":
@@ -150,15 +149,15 @@ class ClaudeApi:
 
     def read_credentials(self) -> "Credentials":
         try:
-            with open(self.credentials_path) as credentials_handle:
+            with open(self.credentials_file) as credentials_handle:
                 return json.load(credentials_handle)
         except OSError:
             raise CredentialsMissing(self.credentials_file)
 
     def write_credentials(self, data: "Credentials") -> None:
-        temporary_path = self.credentials_path + ".tmp"
+        temporary_path = self.credentials_file + ".tmp"
         with open(temporary_path, "w") as temporary_handle:
             json.dump(data, temporary_handle)
         if hasattr(os, "chmod"):
             os.chmod(temporary_path, 0o600)
-        os.rename(temporary_path, self.credentials_path)
+        os.rename(temporary_path, self.credentials_file)
