@@ -18,19 +18,22 @@ For the case (optional):
 
 ## Case
 
-The [`3Dprint`](3Dprint/) folder contains a 3D-printable desk case for the ESP32 (`esp32c3_oled154_wedge.scad` / `.stl`). The display leans back 35°, the ESP32 lies flat on the bottom plate behind it, with its USB-C port in the back wall. With the default settings it is about 52 × 51 × 46 mm (W × D × H); the depth comes from the Dupont plugs on the pin headers, which stand about 17 mm tall.
+The [`3Dprint`](3Dprint/) folder contains a 3D-printable desk case for the ESP32 (`esp32c3_oled154.scad` / `.stl`). The display leans back 35°, the ESP32 lies flat on the bottom plate behind it, with its USB-C port in the back wall. With the default settings it is about 52 × 51 × 46 mm (W × D × H); the depth comes from the Dupont plugs on the pin headers, which stand about 17 mm tall.
 
 <img src="docs/cases/esp32_c3/desk.jpg" alt="The printed case on a desk, the display showing current and weekly usage" width="600">
 
-![ESP32 case body with USB-C opening and display window, bottom plate with ESP32 holder and snap clips](docs/cases/esp32_c3/case1.png)
+![Inside of the ESP32 case body with the display window and USB-C opening; bottom plate with the click-in ESP32 holder (snap arms, support pads) and snap clips](docs/cases/esp32_c3/case1.png)
 
-![Inside of the ESP32 case body: display mount with support ledges, USB-C opening in the back wall; bottom plate with ESP32 holder](docs/cases/esp32_c3/case2.png)
+![ESP32 case body from the back with the stepped USB-C opening, display mount with support ledges inside; bottom plate with the ESP32 holder](docs/cases/esp32_c3/case2.png)
 
-The ESP32 drops into a small holder on the bottom plate (the Super Mini has no mounting holes; add a drop of hot glue if it sits loose). The `.stl` file has both parts laid out ready to print, no supports needed: the body prints upside down, the bottom plate flat. The display drops into a frame behind the window from the inside and rests on two ledges (add a drop of hot glue at the corners if it sits loose), then the plate is pressed on until the two snap clips on its left and right click into the body. To open the case, pull the plate off firmly: the hooks are angled so they let go.
+The ESP32 clicks into a holder on the bottom plate (the Super Mini has no mounting holes): press it down until the two snap arms at the antenna end hook over the board edge; small ribs in the side walls hold it tight. It rests on pads between the pin rows, so the pin stubs and solder below the board stay free. To take it out, push the snap arms forward. The USB-C opening in the back wall is cut to the connector's size; once the case is closed, its top edge presses lightly on the connector and keeps that end down. The `.stl` file has both parts laid out ready to print, no supports needed: the body prints upside down, the bottom plate flat. The display drops into a frame behind the window from the inside and rests on two ledges (add a drop of hot glue at the corners if it sits loose), then the plate is pressed on until the two snap clips on its left and right click into the body. To open the case, pull the plate off firmly: the hooks are angled so they let go.
 
 Open the `.scad` file in [OpenSCAD](https://openscad.org/) to adjust it (Window → Customizer):
 
 - `chip_up`: set it to `false` if the header pins on your ESP32 point out of the bottom (soldered for a breadboard). The board is then held upside down, so the pins still point up.
+- `pin_stub_h`: how far the pin stubs and solder stick out below the ESP32 board (default 3 mm).
+- `snap_nub` / `esp_grip`: how tight the ESP32 sits. A bigger `snap_nub` makes the snap arms hold tighter, a bigger `esp_grip` makes the side ribs press harder; a thinner `snap_t` clicks in more easily.
+- `usb_press`: how far the top edge of the USB-C opening presses on the connector (default 0.2 mm, `0` = just touching).
 - `esp_plug_h` / `disp_plug_h`: the height of the plugs. With wires soldered straight to the boards, set both to about `3` and the case gets about 10 mm shallower.
 - `face_angle`: how far the display leans back.
 - `clip_nub` / `clip_t`: how tight the snap clips hold. A bigger `clip_nub` holds tighter, a thinner `clip_t` snaps in more easily; `clips = false` leaves them out.

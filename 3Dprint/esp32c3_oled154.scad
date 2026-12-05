@@ -16,10 +16,12 @@
 //  inside of the body walls; to open the case, pull the plate off firmly
 //  (the hooks are angled so they let go).
 //
-//  The Super Mini has no mounting holes: it drops into a holder that
-//  grips its edges and rests on small corner ledges. The back wall keeps
-//  it from moving when you plug in the cable; add a drop of hot glue if
-//  it sits loose.
+//  The Super Mini has no mounting holes: it clicks into a holder on the
+//  plate. Two snap arms at the antenna end hook over the PCB edge, small
+//  ribs in the side walls hold it tight, and it rests on pads between the
+//  pin rows, so pin stubs and solder below the PCB stay free. To take it
+//  out, push the snap arms forward. Once the case is closed, the top edge
+//  of the USB-C opening in the back wall holds the connector down.
 //
 //  part = "print"    -> both parts laid out for printing
 //  part = "assembly" -> assembled, with ghosted boards and plug space
@@ -56,13 +58,20 @@ esp_t = 1.0;       // PCB thickness
 // true: header pins point out of the chip side, board lies chip side up; false: pins out of
 // the bottom (soldered for a breadboard), board lies chip side down so the pins point up
 chip_up = true;
+pin_stub_h = 3.0;  // how far the pin stubs and solder stick out below the PCB
 esp_plug_h = 17;   // pin header spacer + Dupont plug, measured from the PCB
+usb_w = 9.0;       // USB-C connector width
 usb_h = 3.3;       // USB-C connector height
 usb_overhang = 1.2;    // how far the USB-C connector sticks out past the PCB
 usb_cut = [12.5, 7.5]; // opening in the back wall (sized for the plug overmold)
+usb_press = 0.2;   // how far the USB-C opening's top edge presses on the connector (0 = just touching)
 esp_fit  = 0.2;    // gap around the PCB in the holder
 holder_t = 1.2;    // holder wall thickness
-ledge    = 1.5;    // size of the corner ledges the PCB rests on
+ledge    = 1.5;    // size of the corner ledges the PCB rests on (only with chip_up = false)
+esp_grip = 0.15;   // how far the ribs in the side walls press into the PCB edge (tighter = more)
+snap_nub = 0.4;    // how far the snap hooks reach over the PCB edge (more = holds tighter)
+snap_t   = 1.0;    // snap arm thickness (thinner = easier to click in)
+snap_w   = 4.0;    // snap arm width
 
 /* [Display] */
 disp_w = 42.5;    // display PCB width  (horizontal)
@@ -95,6 +104,9 @@ lead = 0.6;    // lead-in chamfer on top of the plate lip
 $fn = 48;
 eps = 0.01;
 lean = face_angle - 90;       // lean-back angle from vertical
+pin_clear = 3.5;              // strip along the long PCB edges kept free for the pin stubs
+snap_fit  = 0.1;              // gap between the PCB end and the snap arms
+snap_skin = 0.4;              // floor left under the snap arms (the pocket around them lengthens them)
 
 frame_h = glass_h + disp_t;
 frame_d = disp_d + 2*(disp_fit + frame_t);      // frame size along the slant
@@ -107,8 +119,8 @@ s_c = s0 + frame_d / 2;                          // display centre along the sla
 slant_len   = s0 + frame_d + frame_h + cl;               // inner slant length (incl. rib chamfer)
 IH  = slant_len * cos(lean);                                // inner height
 
-// ESP32: the PCB rests on ledges above the parts on its underside
-under_h = chip_up ? 3.0 : usb_h + 0.3;           // pin stubs or chip side below the PCB
+// ESP32: the PCB rests on pads above the parts on its underside
+under_h = chip_up ? pin_stub_h : usb_h + 0.3;    // pin stubs or chip side below the PCB
 pcb_bot = under_h;
 pcb_top = pcb_bot + esp_t;
 plug_top = pcb_top + esp_plug_h;                 // top of the Dupont plugs
@@ -223,25 +235,51 @@ module display_cuts() {
 // ESP32 holder, in ESP32 coordinates
 module esp_holder() {
     holder_h = pcb_top + 0.8;
-    difference() {
-        translate([-esp_fit - holder_t, -esp_fit - holder_t, -eps])
-            cube([esp_l + 2*(esp_fit + holder_t), esp_w + 2*(esp_fit + holder_t), holder_h + eps]);
-        translate([-esp_fit, -esp_fit, -1]) cube([esp_l + 2*esp_fit, esp_w + 2*esp_fit, holder_h + 2]);
-        // open towards the back wall
-        translate([esp_l - 1, -esp_fit - holder_t - 1, -1]) cube([10, esp_w + 2*(esp_fit + holder_t) + 2, holder_h + 2]);
-    }
-    // corner ledges at the antenna end
-    for (y = [-esp_fit, esp_w - ledge])
-        translate([-esp_fit, y, -eps]) cube([ledge + esp_fit, ledge + esp_fit, pcb_bot + eps]);
+    wx = -snap_fit - snap_t;   // front face of the antenna end
+    // side walls, open towards the back wall
+    for (y = [-esp_fit - holder_t, esp_w + esp_fit])
+        translate([1, y, -eps]) cube([esp_l - 2, holder_t, holder_h + eps]);
+    // ribs that press into the PCB edges, tapered on top as a lead-in
+    for (side = [0, 1], x = [esp_l * 0.3, esp_l * 0.7])
+        translate([x, side ? esp_w : 0, 0]) mirror([0, side, 0])
+            hull() {
+                translate([-0.75, -esp_fit - eps, -eps]) cube([1.5, esp_fit + esp_grip + eps, pcb_top - 0.2]);
+                translate([-0.75, -esp_fit - eps, holder_h - eps]) cube([1.5, eps, eps]);
+            }
+    // end stop between the snap arms
+    translate([wx, snap_w - esp_fit + 0.6, -eps])
+        cube([snap_t, esp_w + 2*esp_fit - 2*snap_w - 1.2, holder_h + eps]);
     if (chip_up) {
-        // corner ledges at the USB-C end (only the pin stubs are on this side)
-        for (y = [-esp_fit, esp_w - ledge])
-            translate([esp_l - ledge, y, -eps]) cube([ledge, ledge + esp_fit, pcb_bot + eps]);
+        // support pads between the pin rows
+        for (x = [0.8, esp_l/2 - 2])
+            translate([x, pin_clear, -eps]) cube([4, esp_w - 2*pin_clear, pcb_bot + eps]);
     } else {
-        // chip side down: the reset and boot buttons sit next to the USB-C
-        // connector, so this end rests on the connector instead
+        // chip side down: corner ledges at the antenna end; the reset and boot
+        // buttons sit next to the USB-C connector, so that end rests on the connector
+        for (y = [-esp_fit, esp_w - ledge])
+            translate([0.5, y, -eps]) cube([ledge, ledge + esp_fit, pcb_bot + eps]);
         translate([esp_l - 6, esp_w/2 - 3, -eps]) cube([6, 6, usb_z - usb_h/2 + eps]);
     }
+}
+
+module snap_sides() {   // the two snap arm positions along the antenna end
+    for (y = [-esp_fit, esp_w + esp_fit - snap_w]) translate([0, y, 0]) children();
+}
+
+// snap arms with a hook over the PCB edge and a sloped lead-in on top
+module snap_arms() {
+    catch_z = pcb_top + 0.1;
+    top_z = catch_z + 0.3 + 1.5 * (snap_nub + snap_fit);
+    snap_sides() yextrude(0, snap_w)
+        polygon([[-snap_fit - snap_t, -floor_t + snap_skin], [-snap_fit, -floor_t + snap_skin],
+                 [-snap_fit, catch_z], [snap_nub, catch_z], [snap_nub, catch_z + 0.3],
+                 [-snap_fit, top_z], [-snap_fit - snap_t, top_z]]);
+}
+
+// pockets in the floor around the snap arms
+module snap_pockets() {
+    snap_sides() translate([-snap_fit - snap_t - 0.6, -0.6, -floor_t + snap_skin])
+        cube([snap_t + 1.1, snap_w + 1.2, floor_t - snap_skin + 1]);
 }
 
 // snap clips, in world coordinates
@@ -277,6 +315,16 @@ module port_cuts() {
     translate([esp_x + esp_w/2, D_bot - 1.5, usb_z]) slot_y(usb_cut[0], usb_cut[1], wall + 2.5);
 }
 
+// the body's port opening: a pocket for the plug overmold from the connector end outwards,
+// then an opening the size of the connector whose top edge holds the connector down
+module body_port_cuts() {
+    hole_bot = usb_z - usb_h/2 - 0.5;
+    hole_top = usb_z + usb_h/2 - usb_press;
+    translate([esp_x + esp_w/2, D_bot + 0.9, usb_z]) slot_y(usb_cut[0], usb_cut[1], wall + 1);
+    translate([esp_x + esp_w/2, D_bot - 1.5, (hole_bot + hole_top) / 2])
+        slot_y(usb_w + 0.6, hole_top - hole_bot, wall + 2.5, 0.8);
+}
+
 module body() {
     difference() {
         union() {
@@ -290,7 +338,7 @@ module body() {
             face_frame() display_adds();
         }
         face_frame() display_cuts();
-        port_cuts();
+        body_port_cuts();
         if (clips) both_sides() clip_groove();
     }
 }
@@ -325,17 +373,23 @@ module plate() {
             esp_frame() esp_holder();
         }
         port_cuts();   // keeps the lip out of the plug opening
+        esp_frame() snap_pockets();
     }
+    esp_frame() snap_arms();
 }
 
 module ghosts() {
     // ESP32 with the space its plugs take
     %esp_frame() {
         translate([0, 0, pcb_bot]) cube([esp_l, esp_w, esp_t]);
-        translate([esp_l - 7.5, esp_w/2 - 4.5, chip_up ? pcb_top : pcb_bot - usb_h])
-            cube([7.5 + usb_overhang, 9, usb_h]);
-        for (y = [0, esp_w - 2.6])
+        translate([esp_l - 7.5, (esp_w - usb_w)/2, chip_up ? pcb_top : pcb_bot - usb_h])
+            cube([7.5 + usb_overhang, usb_w, usb_h]);
+        for (y = [0, esp_w - 2.6]) {
             translate([1.1, y, pcb_top]) cube([esp_l - 2.2, 2.6, esp_plug_h]);
+            // pin stubs and solder on the other side
+            translate([1.1, y + 0.5, chip_up ? 0.5 : pcb_bot - usb_h])
+                cube([esp_l - 2.2, 1.6, chip_up ? pcb_bot - 0.5 : usb_h]);
+        }
     }
     %face_frame() {
         translate([dx0, dy0, -frame_h]) cube([disp_w, disp_d, disp_t]);

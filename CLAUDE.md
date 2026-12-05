@@ -22,7 +22,7 @@ make esp32-log                   # reset the board and show its log
 make clean                       # remove build/, dist/, htmlcov/, coverage files
 ```
 
-The `Makefile` exports `PYTHONDONTWRITEBYTECODE=1`; run Python outside it with `-B` so no `__pycache__` folders appear. Set `MPREMOTE="mpremote connect /dev/cu.usbmodem…"` when more than one board is connected. 3D models: `/Applications/OpenSCAD-2021.01.app/Contents/MacOS/OpenSCAD -o 3Dprint/<name>.stl -D 'part="print"' 3Dprint/<name>.scad` (the committed STLs are binary; OpenSCAD 2021 writes ASCII, convert after exporting).
+The `Makefile` exports `PYTHONDONTWRITEBYTECODE=1`; run Python outside it with `-B` so no `__pycache__` folders appear. Set `MPREMOTE="mpremote connect /dev/cu.usbmodem…"` when more than one board is connected. 3D models: `openscad --export-format binstl -o 3Dprint/<name>.stl -D 'part="print"' 3Dprint/<name>.scad` (the committed STLs are binary). README case images: `openscad -o docs/cases/esp32_c3/case1.png --imgsize=2400,1450 --view=axes,scales -D 'part="print"' --camera=57,25,12,45,0,172,255 3Dprint/esp32c3_oled154.scad` (`case2.png`: `--camera=57,25,12,50,0,-8,255`).
 
 ## Architecture
 
@@ -38,7 +38,7 @@ The `Makefile` exports `PYTHONDONTWRITEBYTECODE=1`; run Python outside it with `
 - The user's own files in the project root, all gitignored: `main.py` (creates `OledM1547pEsp32(timezone=…, …)` and `Wifi(ssid, password)` and runs `UsageMonitor(display, wifi).run()`; holds the Wi-Fi password), `credentials.json`. Examples: README_ESP32_C3.md and `credentials.example.json`.
 - `stubs/` — type stubs for mypy: MicroPython modules and `json_types.pyi` (the project's JSON shapes as `TypedDict`s, imported as `json_types` only under `TYPE_CHECKING`).
 - The ESP32 gets precompiled `.mpy` files: compiling `.py` on the board fragments memory and TLS then fails. Keep code and data small (fonts store tables as `bytes`).
-- `3Dprint/` — `esp32c3_oled154_wedge.scad` (OpenSCAD Customizer parameters at the top, `part` selects print/body/plate/assembly), with ready STLs. README images of the case are in `docs/cases/`.
+- `3Dprint/` — `esp32c3_oled154.scad` (OpenSCAD Customizer parameters at the top, `part` selects print/body/plate/assembly/section), with ready STLs. The ESP32 clicks into the plate holder (snap arms at the antenna end, side ribs, pads between the pin rows so pin stubs stay free); the body's USB-C opening is stepped and its inner top edge holds the connector down (`usb_press`). README images of the case are in `docs/cases/`.
 
 ## Testing
 
@@ -118,6 +118,6 @@ The `Makefile` exports `PYTHONDONTWRITEBYTECODE=1`; run Python outside it with `
 
 ## Notes
 
-- Python 3.13 (`requires-python = ">=3.13,<3.14"`), MicroPython 1.29 on the ESP32 (`mpy-cross` pinned to the same version), OpenSCAD 2021.01 locally.
+- Python 3.13 (`requires-python = ">=3.13,<3.14"`), MicroPython 1.29 on the ESP32 (`mpy-cross` pinned to the same version), OpenSCAD 2026.10 locally (`/opt/homebrew/bin/openscad`).
 - All code, comments, docs and commit messages in English.
 - The ESP32 has no timezone database (`TIMEZONE_UTC_OFFSET` must be set there) and only ~100 KB free RAM once Wi-Fi is up; each TLS connection needs most of it.
