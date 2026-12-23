@@ -60,8 +60,8 @@ See [README_ESP32_C3.md](README_ESP32_C3.md#troubleshooting) for wiring, network
 |---|---|---|
 | `No credentials` | File missing | Put `credentials.json` on the board ([README_ESP32_C3.md](README_ESP32_C3.md)) |
 | `HTTP 403` | `setup-token` used, or request blocked | Use the `claudeAiOauth` login credentials ([see above](#get-your-claude-login-credentials)) |
-| `HTTP 401` | Token invalid or expired | Copy fresh credentials, set `expiresAt` to `0`, restart |
-| `Token refresh at …: HTTP 404` in the log | Anthropic changed the refresh URL | Update `TOKEN_URLS` in `display_usage/api.py` |
+| `HTTP 401`, or `Refresh token expired` in the log | Token invalid or expired | Copy fresh credentials: `make esp32-new-credentials` on macOS ([New credentials](README_ESP32_C3.md#new-credentials)) |
+| `Token refresh at …: HTTP 404` in the log for every token URL | Anthropic changed the refresh URL | Update `TOKEN_URLS` in `display_usage/api.py` |
 
 ## About the project
 

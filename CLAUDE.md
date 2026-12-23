@@ -18,6 +18,7 @@ make esp32                       # compile display_usage/ to .mpy files in build
 make esp32-install               # first install on the board: ssd1306 driver, code, main.py, credentials.json
 make esp32-update                # replace code and main.py on the board (keeps credentials)
 make esp32-credentials           # copy credentials.json to the board (only fresh ones)
+make esp32-new-credentials       # macOS: claude auth login, keychain → credentials.json, copy to the board
 make esp32-log                   # reset the board and show its log
 make clean                       # remove build/, dist/, htmlcov/, coverage files
 ```
@@ -36,6 +37,7 @@ The `Makefile` exports `PYTHONDONTWRITEBYTECODE=1`; run Python outside it with `
 - There is no `settings.py`: every value users may change (also `SSD1309_INIT`, as `init_sequence`) is an `__init__` argument with a plain default of the class that uses it (`ClaudeApi`, `Wifi`, `UsageMonitor`, `OledM1547pEsp32`); the user changes it by passing arguments in `main.py`. Module constants hold only what the user never changes, or a default too long for the signature (`SSD1309_INIT`).
 - The ESP32 driver modules (`machine`/`ssd1306`/`framebuf`) are imported at the top of `display.py` inside `try: … except ImportError as error:` (missing on CPython); the stored `ESP32_IMPORT_ERROR` is raised by `OledM1547pEsp32()`, so a missing driver still shows a clear `ImportError`.
 - The user's own files in the project root, all gitignored: `main.py` (creates `OledM1547pEsp32(timezone=…, …)` and `Wifi(ssid, password)` and runs `UsageMonitor(display, wifi).run()`; holds the Wi-Fi password), `credentials.json`. Examples: README_ESP32_C3.md and `credentials.example.json`.
+- `tools/` — computer-side scripts (CPython only): `make_esp32_fonts.py`, `keychain_credentials.py` (Claude Code login from the macOS keychain → `credentials.json` with only the tokens and `expiresAt: 0`; tested in `testing/tests/test_keychain_credentials.py`).
 - `stubs/` — type stubs for mypy: MicroPython modules and `json_types.pyi` (the project's JSON shapes as `TypedDict`s, imported as `json_types` only under `TYPE_CHECKING`).
 - The ESP32 gets precompiled `.mpy` files: compiling `.py` on the board fragments memory and TLS then fails. Keep code and data small (fonts store tables as `bytes`).
 - `3Dprint/` — `esp32c3_oled154.scad` (OpenSCAD Customizer parameters at the top, `part` selects print/body/plate/assembly/section), with ready STLs. The ESP32 clicks into the plate holder (snap arms at the antenna end, side ribs, pads between the pin rows so pin stubs stay free); the body's USB-C opening is stepped and its inner top edge holds the connector down (`usb_press`). README images of the case are in `docs/cases/`.

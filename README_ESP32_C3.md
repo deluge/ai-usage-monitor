@@ -95,7 +95,7 @@ cd ~/ai-usage-monitor
 
 ### 4. Get your Claude login credentials
 
-Follow [Get your Claude login credentials](README.md#get-your-claude-login-credentials) in the main README.
+On macOS, `make esp32-new-credentials` does steps 4 and 5 for you once the board is set up (see [New credentials](#new-credentials)). Otherwise follow [Get your Claude login credentials](README.md#get-your-claude-login-credentials) in the main README.
 
 ### 5. Save the credentials in the project folder
 
@@ -162,13 +162,19 @@ This replaces the code and `main.py` on the board with the ones from your projec
 
 ### New credentials
 
-The board refreshes the token itself and keeps the new one in its own `credentials.json`, so the copy in your project folder is outdated after the first refresh. Only copy it again when the display shows `HTTP 401` (see [Sharing the login](README.md#sharing-the-login-between-board-and-computer)): save fresh credentials in `credentials.json` (step 5, with `"expiresAt"` set to `0`), then run
+The board refreshes the token itself and keeps the new one in its own `credentials.json`, so the copy in your project folder is outdated after the first refresh. Only copy it again when the login has expired: the display shows `HTTP 401`, or the log says `Refresh token expired` (see [Sharing the login](README.md#sharing-the-login-between-board-and-computer)). On macOS, with the board connected, run
+
+```bash
+make esp32-new-credentials
+```
+
+It logs you in to Claude Code (`claude auth login`), saves that login from the keychain as `credentials.json` (only the tokens, `"expiresAt"` set to `0`, readable only by you) and copies it to the board. Elsewhere, save fresh credentials in `credentials.json` (step 5, with `"expiresAt"` set to `0`) and run
 
 ```bash
 make esp32-credentials
 ```
 
-and [log in again on your computer](README.md#log-in-again-on-your-computer).
+Either way, [log in again on your computer](README.md#log-in-again-on-your-computer) once the display shows your usage.
 
 ## Configuration
 

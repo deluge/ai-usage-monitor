@@ -1,4 +1,4 @@
-.PHONY: help correct check tests coverage coverage-html devinstall esp32 esp32-install esp32-update esp32-copy esp32-credentials esp32-log clean
+.PHONY: help correct check tests coverage coverage-html devinstall esp32 esp32-install esp32-update esp32-copy esp32-credentials esp32-new-credentials esp32-log clean
 
 # The ESP32 tools from your PATH, otherwise the ones make devinstall put into .venv.
 # Set MPREMOTE="mpremote connect /dev/cu.usbmodem1101" if more than one board is connected.
@@ -23,6 +23,7 @@ help:
 	@echo "  esp32-install      - First install: driver, code, main.py and credentials.json"
 	@echo "  esp32-update       - Copy the current code and main.py (keeps credentials)"
 	@echo "  esp32-credentials  - Copy credentials.json (only fresh ones, see README_ESP32_C3.md)"
+	@echo "  esp32-new-credentials - macOS: log in, save the login as credentials.json, copy it"
 	@echo "  esp32-log          - Restart the board and show its log (Ctrl+] to exit)"
 
 
@@ -92,6 +93,15 @@ esp32-copy:
 
 esp32-credentials: credentials.json
 	$(MPREMOTE) cp credentials.json :credentials.json + reset
+
+
+esp32-new-credentials:
+	claude auth login
+	uv run python -B -m tools.keychain_credentials
+	$(MAKE) --no-print-directory esp32-credentials
+	@echo ""
+	@echo "Once the display shows your usage, run 'claude auth login' once more:"
+	@echo "the board and this computer share one login until then."
 
 
 esp32-log:
