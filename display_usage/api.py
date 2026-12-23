@@ -99,6 +99,7 @@ class ClaudeApi:
         The endpoints do not behave the same: one may reject a refresh token
         (e.g. with HTTP 400) that the other one accepts, so always try the next
         URL. Only a rate limit (429) stops early, as more requests won't help.
+        A 404 (endpoint gone) never hides another URL's error, e.g. a rejected token.
         """
         body = {
             "grant_type": "refresh_token",
@@ -111,7 +112,8 @@ class ClaudeApi:
                 return self.request_json(url, body=body)
             except HttpError as error:
                 log(f"Token refresh at {url}: HTTP {error.code} {error.body[:300]}")
-                last_error = error
+                if last_error is None or error.code != 404:
+                    last_error = error
                 if error.code == 429:
                     break
         assert last_error is not None

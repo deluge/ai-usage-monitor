@@ -26,7 +26,7 @@ The [`3Dprint`](3Dprint/) folder contains a 3D-printable desk case for the ESP32
 
 ![ESP32 case body from the back with the stepped USB-C opening, display mount with support ledges inside; bottom plate with the ESP32 holder](docs/cases/esp32_c3/case2.png)
 
-The ESP32 clicks into a holder on the bottom plate (the Super Mini has no mounting holes): press it down until the two snap arms at the antenna end hook over the board edge; small ribs in the side walls hold it tight. It rests on pads between the pin rows, so the pin stubs and solder below the board stay free. To take it out, push the snap arms forward. The USB-C opening in the back wall is cut to the connector's size; once the case is closed, its top edge presses lightly on the connector and keeps that end down. The `.stl` file has both parts laid out ready to print, no supports needed: the body prints upside down, the bottom plate flat. The display drops into a frame behind the window from the inside and rests on two ledges (add a drop of hot glue at the corners if it sits loose), then the plate is pressed on until the two snap clips on its left and right click into the body. To open the case, pull the plate off firmly: the hooks are angled so they let go.
+The ESP32 clicks into a holder on the bottom plate (the Super Mini has no mounting holes): press it down until the two snap arms at the antenna end hook over the board edge; small ribs in the side walls hold it tight. It rests on pads between the pin rows, so the pin stubs and solder below the board stay free. To take it out, push the snap arms forward. The USB-C opening in the back wall is cut to the connector's size; once the case is closed, its top edge presses lightly on the connector and keeps that end down. The `.stl` file has both parts laid out ready to print, no supports needed: the body prints upside down, the bottom plate flat. The display drops into a frame behind the window from the inside and rests on four small ledges in the corners above and below the glass (add a drop of hot glue at the corners if it sits loose), then the plate is pressed on until the two snap clips on its left and right click into the body. To open the case, pull the plate off firmly: the hooks are angled so they let go.
 
 Open the `.scad` file in [OpenSCAD](https://openscad.org/) to adjust it (Window → Customizer):
 
@@ -162,7 +162,7 @@ This replaces the code and `main.py` on the board with the ones from your projec
 
 ### New credentials
 
-The board refreshes the token itself and keeps the new one in its own `credentials.json`, so the copy in your project folder is outdated after the first refresh. Only copy it again when the login has expired: the display shows `HTTP 401`, or the log says `Refresh token expired` (see [Sharing the login](README.md#sharing-the-login-between-board-and-computer)). On macOS, with the board connected, run
+The board refreshes the token itself and keeps the new one in its own `credentials.json`, so the copy in your project folder is outdated after the first refresh. Only copy it again when the login has expired: the display shows `Login expired` / `New credentials` or `HTTP 401` (see [Sharing the login](README.md#sharing-the-login-between-board-and-computer)). On macOS, with the board connected, run
 
 ```bash
 make esp32-new-credentials
@@ -217,7 +217,7 @@ Your `main.py` (step 6) creates the display, the Wi-Fi and the monitor; pass the
 | `stale_after` | `600` | Seconds until the display says how old the usage is |
 | `frame_delay` | `0.5` | Seconds per frame of the loading animation |
 | `auth_retry_delays` | `(10, 30, 120, 600)` | Seconds to wait after the 1st, 2nd, ... failed login in a row |
-| `auth_failures_before_message` | `3` | Failed logins before the display shows `Check token` |
+| `auth_failures_before_message` | `3` | Failed logins before the display shows `Login expired` or `Check token` |
 | `api_error_retry_delay` | `60` | Seconds to wait after another API error |
 | `rate_limit_base_delay` / `rate_limit_max_delay` | `120` / `900` | Wait after a rate limit: doubles from the base up to the maximum |
 | `no_credentials_retry_delay` | `30` | Seconds to wait while `credentials.json` is missing |
@@ -237,6 +237,7 @@ See also the [common problems](README.md#troubleshooting) in the main README. To
 | `TypeError` / `ValueError` / `SyntaxError` | Missing or invalid argument or a typo in `main.py` | Fix `main.py` and run `make esp32-update` |
 | `ImportError: no module named 'ssd1306'` | Driver missing | `mpremote mip install ssd1306` |
 | `No credentials` | File missing | Save `credentials.json` in the project folder (step 5) and run `make esp32-credentials` |
+| `Login expired` / `New credentials` | The board's login is no longer valid (refresh token rejected) | See [New credentials](#new-credentials) |
 | `HTTP 401` | Old credentials copied to the board | See [New credentials](#new-credentials) |
 | `Wi-Fi error` / `Wrong password` | Wrong `password` in `main.py` | Fix it and run `make esp32-update` |
 | `Wi-Fi error` / `Not found` | Wrong name, 5 GHz network, or weak signal | Use a 2.4 GHz network; check the name; try `Wifi(..., tx_power=8.5)` |

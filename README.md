@@ -44,7 +44,7 @@ Once the display shows your usage, run `/login` once in Claude Code on your comp
 
 ## Sharing the login between board and computer
 
-Both devices start with the same login; whoever refreshes the token first makes the other copy invalid. With `expiresAt` set to `0` the board refreshes first, and the `/login` on your computer gives it its own session. You only need fresh credentials again when the display shows `HTTP 401`, e.g. after the board was off for weeks or you changed your password.
+Both devices start with the same login; whoever refreshes the token first makes the other copy invalid. With `expiresAt` set to `0` the board refreshes first, and the `/login` on your computer gives it its own session. You only need fresh credentials again when the display shows `Login expired` or `HTTP 401`, e.g. after the board was off for weeks or you changed your password.
 
 ## Configuration
 
@@ -60,7 +60,7 @@ See [README_ESP32_C3.md](README_ESP32_C3.md#troubleshooting) for wiring, network
 |---|---|---|
 | `No credentials` | File missing | Put `credentials.json` on the board ([README_ESP32_C3.md](README_ESP32_C3.md)) |
 | `HTTP 403` | `setup-token` used, or request blocked | Use the `claudeAiOauth` login credentials ([see above](#get-your-claude-login-credentials)) |
-| `HTTP 401`, or `Refresh token expired` in the log | Token invalid or expired | Copy fresh credentials: `make esp32-new-credentials` on macOS ([New credentials](README_ESP32_C3.md#new-credentials)) |
+| `Login expired` / `New credentials`, or `HTTP 401` | Refresh token rejected (log: `Token refresh at …: HTTP 400 … invalid_grant`), or token invalid | Copy fresh credentials: `make esp32-new-credentials` on macOS ([New credentials](README_ESP32_C3.md#new-credentials)) |
 | `Token refresh at …: HTTP 404` in the log for every token URL | Anthropic changed the refresh URL | Update `TOKEN_URLS` in `display_usage/api.py` |
 
 ## About the project

@@ -182,6 +182,22 @@ class TestFetchUsage:
         assert USAGE_URL not in server.urls()
         assert read_credentials()["accessToken"] == "old-access"
 
+    @pytest.mark.parametrize(
+        "codes, expected",
+        [((400, 404), (400, TOKEN_URLS[0])), ((404, 404), (404, TOKEN_URLS[0]))],
+    )
+    def test_refresh_404_does_not_hide_other_error(
+        self, api, server, credentials_file, codes, expected
+    ):
+        expire_token(credentials_file)
+        server.add(TOKEN_URLS[0], codes[0])
+        server.add(TOKEN_URLS[1], codes[1])
+
+        with pytest.raises(HttpError) as error:
+            api.fetch_usage()
+
+        assert (error.value.code, error.value.url) == expected
+
     def test_refresh_fails_but_token_still_valid(self, api, server, credentials_file):
         expire_token(credentials_file, NOW + 60)
         server.add(TOKEN_URLS[0], 400)

@@ -78,6 +78,14 @@ class TestAuthErrors:
         assert monitor.error == ("API error", "HTTP 403", "Check token")
         assert monitor.fatal is True
 
+    def test_rejected_refresh_token_asks_for_new_credentials(self, display):
+        monitor = make_monitor(display, *[http_error(TOKEN_URLS[0], 400) for _ in range(3)])
+
+        for _ in range(3):
+            monitor.fetch_once()
+
+        assert monitor.error == ("Login expired", "HTTP 400", "New credentials")
+
     @pytest.mark.parametrize(
         "url, code, expected",
         [

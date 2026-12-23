@@ -209,13 +209,14 @@ module display_adds() {
             translate([dcx - 6, s_c - 50, -1]) cube([12, 100, frame_h + 1]);
             translate([dcx - 60, s_c - 6, -1]) cube([120, 12, frame_h + 1]);
         }
-    // support ledges on the bare PCB strips below and above the glass,
-    // the glass rests against the wall between them
+    // support ledges in the corners of the bare PCB strips below and above the glass, half
+    // the display width in all; the glass rests against the wall between them
     translate([0, 0, -glass_h])
         difference() {
-            for (r = [[s_c - fd/2, dy0 + ledge_bot], [dy0 + disp_d - ledge_top, s_c + fd/2]])
-                translate([dcx - fw/2 - eps, r[0] - eps, 0])
-                    cube([fw + 2*eps, r[1] - r[0] + 2*eps, glass_h + eps]);
+            for (r = [[s_c - fd/2, dy0 + ledge_bot], [dy0 + disp_d - ledge_top, s_c + fd/2]],
+                 left = [dcx - fw/2 - eps, dcx + fw/4])
+                translate([left, r[0] - eps, 0])
+                    cube([fw/4 + eps, r[1] - r[0] + 2*eps, glass_h + eps]);
             translate([dcx - 6, s_c - 50, -1]) cube([12, 100, glass_h + 3]);
         }
 }

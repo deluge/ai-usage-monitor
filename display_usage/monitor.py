@@ -57,7 +57,7 @@ class UsageMonitor:
         stale_after: float = 600,  # seconds until the display says how old the usage is
         frame_delay: float = 0.5,  # seconds per frame of the loading animation
         auth_retry_delays: "tuple[float, ...]" = (10, 30, 120, 600),  # after each failed login
-        auth_failures_before_message: int = 3,  # failed logins before "Check token"
+        auth_failures_before_message: int = 3,  # failed logins before a message
         api_error_retry_delay: float = 60,
         rate_limit_base_delay: float = 120,  # doubles after each rate limit up to the max
         rate_limit_max_delay: float = 900,
@@ -120,7 +120,10 @@ class UsageMonitor:
         log(f"Auth failure #{self.auth_failures}, retrying in {delay}s")
         # Keep the loading screen up while the early retries are pending.
         if self.auth_failures >= self.auth_failures_before_message:
-            self.show_fatal_error("API error", f"HTTP {error.code}", "Check token")
+            if error.code == 400:  # the token endpoint rejected the refresh token
+                self.show_fatal_error("Login expired", "HTTP 400", "New credentials")
+            else:
+                self.show_fatal_error("API error", f"HTTP {error.code}", "Check token")
         return delay
 
     def is_auth_error(self, error: HttpError) -> bool:
